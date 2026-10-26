@@ -1,0 +1,82 @@
+---
+
+- name: "Users: setup flags"
+  ansible.builtin.set_fact:
+    remove_user: "{{ true if (item.state is defined) and (item.state == 'absent') else false }}"
+    system_user: "{{ item.system | default(false) }}"
+
+- name: "Users: user is planned to be removed"
+  block:
+    - name: "Users: remove user"
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        remove: "{{ item.force_remove | default(false) }}"
+        force: "{{ item.force_remove | default(false) }}"
+        state: absent
+
+    - name: "Users: remove primary group of deleted user"
+      ansible.builtin.group:
+        name: "{{ item.name }}"
+        state: absent
+  when: remove_user
+
+- name: "Users: a system user is planned to be created"
+  block:
+    - name: "Users(system): checks on UID validity"
+      ansible.builtin.assert:
+        that:
+          - item.uid | int >= 1
+          - item.uid | int <= 999
+        fail_msg: "Error: UID for a system user is not within the range [1, 999]"
+      when: item.uid is defined
+
+    - name: "Users(system): create primary group for the user"
+      ansible.builtin.group:
+        name: "{{ item.group | default(item.name) }}"
+        gid: "{{ item.uid | default(omit) }}"
+        system: true
+        state: present
+
+    - name: "Users(system): create new user"
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        comment: "{{ item.gecos | default(omit) }}"
+        create_home: false
+        password_lock: true
+        group: "{{ item.group | default(item.name) }}"
+        groups: "{{ item.groups | default('') | join(',') }}"
+        shell: "{{ item.shell | default(users_system_user_default_shell) }}"
+        uid: "{{ item.uid | default(omit) }}"
+        system: true
+        state: present
+  when: (not remove_user) and system_user
+
+- name: "Users: a regular user is planned to be created"
+  block:
+    - name: "Users(regular): checks on UID validity"
+      ansible.builtin.assert:
+        that:
+          - item.uid | int >= 1000
+          - item.uid | int <= 65533
+        fail_msg: "Error: UID for a regular user is not within the range [1000, 65533]"
+      when: item.uid is defined
+
+    - name: "Users(regular): create primary group for the user"
+      ansible.builtin.group:
+        name: "{{ item.group | default(item.name) }}"
+        gid: "{{ item.uid | default(omit) }}"
+        state: present
+
+    - name: "Users(regular): create new regular user"
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        comment: "{{ item.gecos | default(omit) }}"
+        create_home: true
+        password: "{{ item.password | default(users_regular_user_default_password) }}"
+        password_lock: "{{ item.password_lock | default(omit) }}"
+        group: "{{ item.group | default(item.name) }}"
+        groups: "{{ item.groups | default('') | join(',') }}"
+        shell: "{{ item.shell | default(users_regular_user_default_shell) }}"
+        uid: "{{ item.uid | default(omit) }}"
+        state: present
+  when: (not remove_user) and (not system_user)

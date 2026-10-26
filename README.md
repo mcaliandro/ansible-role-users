@@ -1,0 +1,138 @@
+Ansible role for Linux users and groups management
+=========
+
+This role allows you to manage Linux users and groups, sudoers, and authorized SSH keys.
+
+
+Requirements
+------------
+
+None.
+
+
+Role Variables
+--------------
+
+A description of the settable variables for this role (see `defaults/main.yml` and `vars/main.yml`).
+
+### Manage groups
+Use the list `users_groups` to specify the groups to be added or removed from the host.
+
+For example:
+```yaml
+users_groups:
+  - { name: sysadmins, gid: 2000 }
+  - { name: developers, state: absent, force_remove: true }
+```
+
+List of common fields for both regular and system groups:
+- `name` (mandatory): name of the group; 
+- `gid` (optional): group's GID; by default, a regular group must have `1000 <= GID <= 65533`, while a system group `1 <= GID <= 999`;
+- `system` (optional): whether the group is a system group (`system=true`) or a regular (`system=false`, default);
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a group; 
+- `force_remove` (optional but allowed only if `state=absent`): delete the group even if it is the primary group of a user; by default, the role does not forces removal.
+
+### Manage users
+Use the list `users_users` to specify the users to be added or removed from the host.
+
+For example:
+```yaml
+users_users:
+  - { name: alice, groups: [sysadmins], password: "HASHED_PASSWORD" }
+  - { name: bob, state: absent, force_remove: true }
+```
+
+List of common fields for both regular and system users:
+- `name` (mandatory): name of the user;
+- `gecos` (optional): description of the account;
+- `group` (optional): primary group associated to the user; by default, if `group` is not set, the role creates automatically a primary group with the same name of the user;
+- `groups` (optional): list of supplementary groups; by default, the list is empty;
+- `shell` (optional): user's shell; by default, regular user is set with `/bin/bash`, system user with `/sbin/nologin`;
+- `uid` (optional): user's UID; by default, a regular user must have `1000 <= UID <= 65533`, while a system user `1 <= UID <= 999`;
+- `system` (optional): whether the user is a system user (`system=true`) or a regular (`system=false`, default);
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; 
+- `force_remove` (optional but allowed only if `state=absent`): delete the user along with its home directory; by default, the role does not forces removal.
+
+For a regular user, the role creates automatically the home directory, while these additional fields should be specified:
+- `password` (optional): the encrypted hash of the user's password; if not set, the role disable/locks the password (same effect of `password_lock=true`);
+- `password_lock` (optional): whether to lock the user's password (`password_lock=true`) or not (`password_lock=false`, default).
+
+For a system user, no home directory is created, while the password is locked by default.
+
+### Manage SSH authorized keys
+Use the list `users_authorized_keys` to specify the list of authorized SSH keys for each user.
+
+For example:
+```yaml
+users_authorized_keys:
+  - { name: alice, keys: ["ALICE's_SSH_KEY"] }
+```
+
+### Manage sudoers
+Use the list `users_sudoers_rules` to add sudoers rules using `community.general.sudoers` module. The rules will be stored as dedicated dropin files within the directory `/etc/sudoers.d/`.
+
+For example:
+```yaml
+users_sudoers_rules:
+  - file: sysadmins-group
+    group: sysadmins
+    commands: ['/usr/bin/systemctl']
+```
+
+**NOTE**: This role makes distinction between rules to be applied to a user or a group. So, you cannot apply the same rule by specifying both `group` and `user` fields.
+
+- `file` (mandatory): filename associated to the sudoers rule;
+- `user` (mandatory, but not in conjunction with `group`): the user the sudoers rule is applied to;
+- `group` (mandatory, but not in conjuction with `user`): the group the sudoers rule is applied to;
+- `defaults` (optional): list of `Defaults` directives to include in the rule; by default, the list is empty;
+- `host` (optional): the host where the rule is applied to; by default, it is set to `ALL`;
+- `runas` (optional): the target user; by default, it is set to `ALL`;
+- `commands` (optional): list of commands allowed by the rule; by default, it is set to `ALL`;
+- `noexec` (optional): whether to prevent a command to run further sub-commands (`noexec=true`) or not (`noexec=false`, default);
+- `nopassword` (optional): whether a password is required to be prompted (`nopassword=false`, default) or not (`nopassword=true`).
+
+If your prefer to upload custom `sudoers` dropin files to the remote host, specify them using the list `users_sudoers_dropin_files`.
+You can store your dropin files within `files/` directory of this role, or in a sub-path of your Ansible project's `inventory_dir` path.
+Dropin files on the remote host can be removed by specifying both `file=FILENAME` and `state=absent` fields.
+
+In this example, custom dropin file `defaults` is uploaded into `/etc/sudoers.d/` directory, while `developers-group` is removed from the same directory:
+```yaml
+users_sudoers_dropin_files:
+  - "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/sudoers.d/defaults"
+  - file: developers-group
+    state: absent
+```
+
+
+Dependencies
+------------
+
+None.
+
+
+Example Playbook
+----------------
+
+```yaml
+# Usage:
+#   ansible-playbook -l <host/group> users.yml
+---
+- name: Manage Linux users and groups
+  hosts: all
+  become: true
+
+  roles:
+    - mcaliandro.users
+```
+
+
+License
+-------
+
+Apache License
+
+
+Author Information
+------------------
+
+Created in 2026 by Matteo Caliandro, <mcaliandro.dev@gmail.com>

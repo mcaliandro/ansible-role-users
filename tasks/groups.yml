@@ -1,0 +1,48 @@
+---
+
+- name: "Groups: setup flags"
+  ansible.builtin.set_fact:
+    remove_group: "{{ true if (item.state is defined) and (item.state == 'absent') else false }}"
+    system_group: "{{ item.system | default(false) }}"
+
+- name: "Groups: group is planned to be removed"
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    force: "{{ item.force_remove | default(false) }}"
+    state: absent
+  when: remove_group
+
+- name: "Groups: a system group must be added"
+  block:
+    - name: "Groups(system): checks on GID validity"
+      ansible.builtin.assert:
+        that:
+          - item.gid | int >= 1
+          - item.gid | int <= 999
+        fail_msg: "Error: GID for a system group is not within the range [1, 999]"
+      when: item.gid is defined
+
+    - name: "Groups(system): create new group"
+      ansible.builtin.group:
+        name: "{{ item.name | default(item) }}"
+        gid: "{{ item.gid | default(omit) }}"
+        system: true
+        state: present
+  when: (not remove_group) and system_group
+
+- name: "Groups: a regular group must be added"
+  block:
+    - name: "Groups(regular): checks on GID validity"
+      ansible.builtin.assert:
+        that:
+          - item.gid | int >= 1000
+          - item.gid | int <= 65533
+        fail_msg: "Error: GID for a regular group is not within the range [1000, 65533]"
+      when: item.gid is defined
+
+    - name: "Groups(regular): create new group"
+      ansible.builtin.group:
+        name: "{{ item.name | default(item) }}"
+        gid: "{{ item.gid | default(omit) }}"
+        state: present
+  when: (not remove_group) and (not system_group)

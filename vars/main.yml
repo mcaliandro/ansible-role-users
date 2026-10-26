@@ -1,0 +1,6 @@
+---
+
+users_regular_user_default_password: "!"
+
+users_regular_user_default_shell: /bin/bash
+users_system_user_default_shell: /sbin/nologin

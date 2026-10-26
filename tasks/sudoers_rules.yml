@@ -1,0 +1,34 @@
+---
+
+- name: "Sudoers rules: check conflicts between 'group' and 'user' fields"
+  ansible.builtin.fail:
+    msg: "Error: 'group' cannot be used in conjunction with 'user' field, and viceversa."
+  when: (item.group is defined) and (item.user is defined)
+
+- name: "Sudoers rules: manage rule for group"
+  community.general.sudoers:
+    name: "{{ item.file }}"
+    group: "{{ item.group }}"
+    defaults: "{{ item.defaults | default('') | join(',') }}"
+    host: "{{ item.host | default('ALL') }}"
+    runas: "{{ item.runas | default('ALL') }}"
+    commands: "{{ item.commands | default('ALL') | join(',') }}"
+    noexec: "{{ item.noexec | default(false) }}"
+    nopassword: "{{ item.nopasswd | default(false) }}"
+    state: present
+    validation: required
+  when: (item.group is defined) and (item.user is not defined)
+
+- name: "Sudoers rules: manage rule for user"
+  community.general.sudoers:
+    name: "{{ item.file }}"
+    user: "{{ item.user }}"
+    defaults: "{{ item.defaults | default('') | join(',') }}"
+    host: "{{ item.host | default('ALL') }}"
+    runas: "{{ item.runas | default('ALL') }}"
+    commands: "{{ item.commands | default('ALL') | join(',') }}"
+    noexec: "{{ item.noexec | default(false) }}"
+    nopassword: "{{ item.nopasswd | default(false) }}"
+    state: present
+    validation: required
+  when: (item.group is not defined) and (item.user is defined)

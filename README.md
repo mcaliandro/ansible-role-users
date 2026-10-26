@@ -65,7 +65,8 @@ Use the list `users_authorized_keys` to specify the list of authorized SSH keys 
 For example:
 ```yaml
 users_authorized_keys:
-  - { name: alice, keys: ["ALICE's_SSH_KEY"] }
+  - user: alice
+    ssh_keys: ["ALICE's_SSH_KEY"]
 ```
 
 ### Manage sudoers

@@ -24,7 +24,7 @@
 
     - name: "Groups(system): create new group"
       ansible.builtin.group:
-        name: "{{ item.name | default(item) }}"
+        name: "{{ item.name }}"
         gid: "{{ item.gid | default(omit) }}"
         system: true
         state: present
@@ -42,7 +42,7 @@
 
     - name: "Groups(regular): create new group"
       ansible.builtin.group:
-        name: "{{ item.name | default(item) }}"
+        name: "{{ item.name }}"
         gid: "{{ item.gid | default(omit) }}"
         state: present
   when: (not remove_group) and (not system_group)

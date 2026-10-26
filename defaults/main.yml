@@ -23,7 +23,7 @@ users_users: []
 # For each user, specify the list of authorized SSH keys.
 # For example:
 #   users_authorized_keys:
-#     - { name: alice, keys: ["ALICE's_SSH_KEY"] }
+#     - { user: alice, ssh_keys: ["ALICE's_SSH_KEY"] }
 users_authorized_keys: []
 
 # Setup sudoers rules to be managed using 'community.general.sudoers' module.

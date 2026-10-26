@@ -9,12 +9,12 @@
   community.general.sudoers:
     name: "{{ item.file }}"
     group: "{{ item.group }}"
-    defaults: "{{ item.defaults | default('') | join(',') }}"
+    defaults: "{{ (item.defaults | join(',')) | default(omit) }}"
     host: "{{ item.host | default('ALL') }}"
     runas: "{{ item.runas | default('ALL') }}"
-    commands: "{{ item.commands | default('ALL') | join(',') }}"
+    commands: "{{ (item.commands | join(',')) | default('ALL') }}"
     noexec: "{{ item.noexec | default(false) }}"
-    nopassword: "{{ item.nopasswd | default(false) }}"
+    nopassword: "{{ item.nopassword | default(false) }}"
     state: present
     validation: required
   when: (item.group is defined) and (item.user is not defined)
@@ -23,12 +23,12 @@
   community.general.sudoers:
     name: "{{ item.file }}"
     user: "{{ item.user }}"
-    defaults: "{{ item.defaults | default('') | join(',') }}"
+    defaults: "{{ (item.defaults | join(',')) | default(omit) }}"
     host: "{{ item.host | default('ALL') }}"
     runas: "{{ item.runas | default('ALL') }}"
-    commands: "{{ item.commands | default('ALL') | join(',') }}"
+    commands: "{{ (item.commands | join(',')) | default('ALL') }}"
     noexec: "{{ item.noexec | default(false) }}"
-    nopassword: "{{ item.nopasswd | default(false) }}"
+    nopassword: "{{ item.nopassword | default(false) }}"
     state: present
     validation: required
   when: (item.group is not defined) and (item.user is defined)

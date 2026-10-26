@@ -4,7 +4,7 @@
   ansible.builtin.include_tasks: groups.yml
   loop: "{{ users_groups }}"
   loop_control:
-    label: "{{ item.name | default(item) }}"
+    label: "{{ item.name }}"
   when: users_groups | length > 0
 
 - name: Include tasks to configure users
@@ -30,10 +30,10 @@
 
 - name: Set authorized keys for users
   ansible.posix.authorized_key:
-    user: "{{ item.name }}"
+    user: "{{ item.user }}"
     exclusive: true
     key: |
-      {% for key in item.keys %}
+      {% for key in item.ssh_keys %}
       {{ key }}
       {% endfor %}
   loop: "{{ users_authorized_keys }}"

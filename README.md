@@ -7,7 +7,11 @@ This role allows you to manage Linux users and groups, sudoers, and authorized S
 Requirements
 ------------
 
-None.
+From collection [ansible.posix](https://docs.ansible.com/projects/ansible/latest/collections/ansible/posix/index.html), version 2.2.2:
+- [authorized_key](https://docs.ansible.com/projects/ansible/latest/collections/ansible/posix/authorized_key_module.html) module to manage SSH authorized keys.
+
+From collection [community.general](https://docs.ansible.com/projects/ansible/latest/collections/community/general/index.html), version 13.4.0:
+- [sudoers](https://docs.ansible.com/projects/ansible/latest/collections/community/general/sudoers_module.html) module to manage sudoers files.
 
 
 Role Variables
@@ -16,13 +20,13 @@ Role Variables
 A description of the settable variables for this role (see `defaults/main.yml` and `vars/main.yml`).
 
 ### Manage groups
-Use the list `users_groups` to specify the groups to be added or removed from the host.
+Use the list `users_groups` to specify the groups to be added or removed from the host using `ansible.builtin.group` module.
 
 For example:
 ```yaml
 users_groups:
-  - { name: sysadmins, gid: 2000 }
-  - { name: developers, state: absent, force_remove: true }
+  - { name: sysadmin, gid: 2000 }
+  - { name: developer, state: absent, force_remove: true }
 ```
 
 List of common fields for both regular and system groups:
@@ -33,12 +37,12 @@ List of common fields for both regular and system groups:
 - `force_remove` (optional but allowed only if `state=absent`): delete the group even if it is the primary group of a user; by default, the role does not forces removal.
 
 ### Manage users
-Use the list `users_users` to specify the users to be added or removed from the host.
+Use the list `users_users` to specify the users to be added or removed from the host using `ansible.builtin.user` module.
 
 For example:
 ```yaml
 users_users:
-  - { name: alice, groups: [sysadmins], password: "HASHED_PASSWORD" }
+  - { name: alice, groups: [sysadmin], password: "HASHED_PASSWORD" }
   - { name: bob, state: absent, force_remove: true }
 ```
 
@@ -60,7 +64,8 @@ For a regular user, the role creates automatically the home directory, while the
 For a system user, no home directory is created, while the password is locked by default.
 
 ### Manage SSH authorized keys
-Use the list `users_authorized_keys` to specify the list of authorized SSH keys for each user.
+Use the list `users_authorized_keys` to specify the list of SSH authorized keys for each user.
+The role uses `ansible.posix.authorized_key` module to manage such keys.
 
 For example:
 ```yaml
@@ -70,13 +75,14 @@ users_authorized_keys:
 ```
 
 ### Manage sudoers
-Use the list `users_sudoers_rules` to add sudoers rules using `community.general.sudoers` module. The rules will be stored as dedicated dropin files within the directory `/etc/sudoers.d/`.
+Use the list `users_sudoers_rules` to add sudoers rules using `community.general.sudoers` module.
+The rules will be stored as dedicated dropin files within the directory `/etc/sudoers.d/`.
 
 For example:
 ```yaml
 users_sudoers_rules:
-  - file: sysadmins-group
-    group: sysadmins
+  - file: 10-sysadmin-group
+    group: sysadmin
     commands: ['/usr/bin/systemctl']
 ```
 
@@ -96,11 +102,11 @@ If your prefer to upload custom `sudoers` dropin files to the remote host, speci
 You can store your dropin files within `files/` directory of this role, or in a sub-path of your Ansible project's `inventory_dir` path.
 Dropin files on the remote host can be removed by specifying both `file=FILENAME` and `state=absent` fields.
 
-In this example, custom dropin file `defaults` is uploaded into `/etc/sudoers.d/` directory, while `developers-group` is removed from the same directory:
+In this example, custom dropin file `99-example` is uploaded into `/etc/sudoers.d/` directory, while `20-developer-group` is removed from the same directory:
 ```yaml
 users_sudoers_dropin_files:
-  - "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/sudoers.d/defaults"
-  - file: developers-group
+  - "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/sudoers.d/99-example"
+  - file: 20-developer-group
     state: absent
 ```
 

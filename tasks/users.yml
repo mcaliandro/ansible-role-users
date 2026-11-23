@@ -2,7 +2,7 @@
 
 - name: "Users: setup flags"
   ansible.builtin.set_fact:
-    remove_user: "{{ true if (item.state is defined) and (item.state == 'absent') else false }}"
+    remove_user: "{{ (item.state is defined and item.state == 'absent') }}"
     system_user: "{{ item.system | default(false) }}"
 
 - name: "Users: user is planned to be removed"

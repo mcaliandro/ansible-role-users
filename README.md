@@ -43,19 +43,19 @@ For example:
 ```yaml
 users_users:
   - { name: alice, groups: [sysadmin], password: "HASHED_PASSWORD" }
-  - { name: bob, state: absent, force_remove: true }
+  - { name: bob, state: absent, remove_home: true }
 ```
 
 List of common fields for both regular and system users:
 - `name` (mandatory): name of the user;
 - `gecos` (optional): description of the account;
-- `group` (optional): primary group associated to the user; by default, if `group` is not set, the role creates automatically a primary group with the same name of the user;
-- `groups` (optional): list of supplementary groups; by default, the list is empty;
+- `group` (optional): primary group associated to the user; it must already exist on the host or be listed in `users_groups`, and the role doesn't change its GID; by default, if `group` is not set, the system creates a primary group with the same name of the user, and with `GID = UID` when that GID is free. If a group with that name already exists, the role stops: set `group` to use it. To choose the GID, add the group to `users_groups` and set it as `group`;
+- `groups` (optional): exact list of supplementary groups: the user is removed from any other group, and `groups: []` removes the user from all of them; by default, if `groups` is not set, the current supplementary groups are left unchanged;
 - `shell` (optional): user's shell; by default, regular user is set with `/bin/bash`, system user with `/sbin/nologin`;
 - `uid` (optional): user's UID; by default, a regular user must have `1000 <= UID <= 65533`, while a system user `1 <= UID <= 999`;
 - `system` (optional): whether the user is a system user (`system=true`) or a regular (`system=false`, default);
-- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; 
-- `force_remove` (optional but allowed only if `state=absent`): delete the user along with its home directory; by default, the role does not forces removal.
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; the user's private group (primary group with the same name) is removed too, even if it has other members, but the role stops if it is the primary group of another user; a primary group with a different name is kept;
+- `remove_home` (optional but allowed only if `state=absent`): delete the user along with its home directory and mail spool; by default, they are kept. The role stops if the user is logged in or has running processes.
 
 For a regular user, the role creates automatically the home directory, while these additional fields should be specified:
 - `password` (optional): the encrypted hash of the user's password; if not set, the role disable/locks the password (same effect of `password_lock=true`);
@@ -75,7 +75,7 @@ users_authorized_keys:
 ```
 
 ### Manage sudoers
-Use the list `users_sudoers_rules` to add sudoers rules using `community.general.sudoers` module.
+Use the list `users_sudoers_rules` to add or remove sudoers rules using `community.general.sudoers` module.
 The rules will be stored as dedicated dropin files within the directory `/etc/sudoers.d/`.
 
 For example:
@@ -84,11 +84,13 @@ users_sudoers_rules:
   - file: 10-sysadmin-group
     group: sysadmin
     commands: ['/usr/bin/systemctl']
+  - { file: 20-developer-group, state: absent }
 ```
 
 **NOTE**: This role makes distinction between rules to be applied to a user or a group. So, you cannot apply the same rule by specifying both `group` and `user` fields.
 
 - `file` (mandatory): filename associated to the sudoers rule;
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) the rule; to remove it, only `file` is needed and the other fields are ignored;
 - `user` (mandatory, but not in conjunction with `group`): the user the sudoers rule is applied to;
 - `group` (mandatory, but not in conjuction with `user`): the group the sudoers rule is applied to;
 - `defaults` (optional): list of `Defaults` directives to include in the rule; by default, the list is empty;

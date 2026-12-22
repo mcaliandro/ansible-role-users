@@ -8,6 +8,7 @@
     users_groups:
       - { name: molecule-admins, gid: 2000 }
       - { name: molecule-system, system: true, gid: 450 }
+      - { name: molecule-shared, gid: 2100 }
       - { name: molecule-old-group, state: absent }
 
     users_users:
@@ -24,12 +25,23 @@
         groups: []
         password: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
         password_lock: true
+      - { name: dave, uid: 2010, group: molecule-shared }
+      - { name: erin, uid: 2011, group: molecule-shared }
+      - { name: frank, uid: 2020 }
+      - { name: molecule-member, shell: /bin/sh }
+      - { name: molecule-cleared, groups: [] }
+      - name: molecule-svc-shared
+        system: true
+        uid: 452
+        group: molecule-existing
       - name: molecule-svc
         system: true
         uid: 451
         groups: [molecule-system]
-      - { name: molecule-old-user, state: absent, force_remove: true }
+      - { name: molecule-old-user, state: absent, remove_home: true }
       - { name: molecule-old-home, state: absent }
+      - { name: molecule-old-shared, state: absent }
+      - { name: molecule-old-named, state: absent }
 
     users_authorized_keys:
       - user: alice
@@ -53,6 +65,8 @@
         nopassword: true
       - file: 12-molecule-defaults
         user: bob
+      - { file: 96-molecule-rule, state: absent }
+      - { file: 97-molecule-rule-ignored, group: molecule-admins, user: alice, state: absent }
 
     users_sudoers_dropin_files:
       - 90-molecule-string

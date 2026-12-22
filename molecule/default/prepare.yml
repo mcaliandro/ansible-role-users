@@ -36,6 +36,41 @@
         mode: "0644"
       become: true
 
+    - name: Add a group that the role must not change
+      ansible.builtin.group:
+        name: molecule-existing
+        gid: 460
+        system: true
+        state: present
+      become: true
+
+    - name: Add a group with the GID that a new user would get
+      ansible.builtin.group:
+        name: molecule-gid-taken
+        gid: 2020
+        state: present
+      become: true
+
+    - name: Add a group with the name of a user that the role must refuse
+      ansible.builtin.group:
+        name: molecule-name-taken
+        state: present
+      become: true
+
+    - name: Add a supplementary group
+      ansible.builtin.group:
+        name: molecule-extra
+        state: present
+      become: true
+
+    - name: Add the users with a supplementary group
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: [molecule-extra]
+        state: present
+      loop: [molecule-member, molecule-cleared]
+      become: true
+
     - name: Add the groups that the role must remove
       ansible.builtin.group:
         name: molecule-old-group
@@ -47,14 +82,48 @@
         name: "{{ item }}"
         create_home: true
         state: present
-      loop: [molecule-old-user, molecule-old-home]
+      loop: [molecule-old-user, molecule-old-home, molecule-old-shared]
       become: true
 
-    - name: Add a sudoers drop-in that the role must remove
+    - name: Add a group with the name of a user that has another primary group
+      ansible.builtin.group:
+        name: molecule-old-named
+        state: present
+      become: true
+
+    - name: Add a user that doesn't own the group with their name
+      ansible.builtin.user:
+        name: molecule-old-named
+        group: molecule-extra
+        state: present
+      become: true
+
+    - name: Add another member to the groups with the name of a user that the role must remove
+      ansible.builtin.user:
+        name: molecule-member
+        groups: [molecule-old-shared, molecule-old-named]
+        append: true
+      become: true
+
+    - name: Add a user that the role must refuse to remove
+      ansible.builtin.user:
+        name: molecule-landlord
+        state: present
+      become: true
+
+    - name: Add a user with the private group of another user as primary group
+      ansible.builtin.user:
+        name: molecule-tenant
+        group: molecule-landlord
+        state: present
+      become: true
+
+    - name: Add the sudoers files that the role must remove
       ansible.builtin.copy:
         content: "molecule-nobody ALL=(root) /usr/bin/whoami\n"
-        dest: /etc/sudoers.d/95-molecule-remove
+        dest: "/etc/sudoers.d/{{ item }}"
         owner: root
         group: root
         mode: "0440"
+      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-ignored]
       become: true

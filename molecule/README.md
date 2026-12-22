@@ -23,7 +23,7 @@ Test machines, one per supported release (Debian 12, Debian 13, Ubuntu 24.04, Ub
 - a user with passwordless `sudo`;
 - Python 3 (any cloud image has it);
 - **cloud-init** installed: `prepare.yml` waits for `cloud-init status --wait` before testing;
-- no users named `alice`, `bob` or `carol`, and UIDs/GIDs 450, 451, 2000 and 2001 unused.
+- no users named `alice`, `bob`, `carol`, `dave`, `erin` or `frank`, and these IDs unused: 450, 451, 452, 460, 2000, 2001, 2010, 2011, 2020, 2100.
 
 
 ## Scenarios

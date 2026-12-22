@@ -38,6 +38,7 @@
       ansible.builtin.assert:
         that:
           - ansible_facts.getent_passwd.bob[1] | int >= 1000
+          - ansible_facts.getent_passwd.bob[2] == ansible_facts.getent_passwd.bob[1]
           - ansible_facts.getent_passwd.bob[2] == ansible_facts.getent_group.bob[1]
           - ansible_facts.getent_passwd.bob[5] == "/bin/sh"
 
@@ -54,9 +55,26 @@
           - ansible_facts.getent_passwd['molecule-svc'][2] == "451"
           - ansible_facts.getent_passwd['molecule-svc'][5] == "/sbin/nologin"
 
+    - name: Users with different UIDs share a primary group that keeps its GID
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_group['molecule-shared'][1] == "2100"
+          - ansible_facts.getent_group['molecule-existing'][1] == "460"
+          - ansible_facts.getent_passwd.dave[1:3] == ['2010', '2100']
+          - ansible_facts.getent_passwd.erin[1:3] == ['2011', '2100']
+          - ansible_facts.getent_passwd['molecule-svc-shared'][1:3] == ['452', '460']
+
+    - name: Frank has a private group with another GID when the UID is already used as a GID
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd.frank[1] == "2020"
+          - ansible_facts.getent_passwd.frank[2] == ansible_facts.getent_group.frank[1]
+          - ansible_facts.getent_group.frank[1] != "2020"
+          - ansible_facts.getent_group['molecule-gid-taken'][1] == "2020"
+
     - name: Read supplementary groups
       ansible.builtin.command: id --name --groups {{ item }}
-      loop: [alice, bob, carol, molecule-svc]
+      loop: [alice, bob, carol, molecule-svc, molecule-member, molecule-cleared]
       changed_when: false
       register: id_cmd
 
@@ -68,6 +86,12 @@
           - id_cmd.results[2].stdout.split() == ['molecule-admins']
           - id_cmd.results[3].stdout.split() == ['molecule-svc', 'molecule-system']
 
+    - name: Supplementary groups are kept when omitted and cleared by an empty list
+      ansible.builtin.assert:
+        that:
+          - id_cmd.results[4].stdout.split() | sort == ['molecule-extra', 'molecule-member', 'molecule-old-named']
+          - id_cmd.results[5].stdout.split() == ['molecule-cleared']
+
     - name: Passwords are set, or locked when missing or requested
       ansible.builtin.assert:
         that:
@@ -76,12 +100,19 @@
           - ansible_facts.getent_shadow.carol[0] == '!' ~ password_hash
           - ansible_facts.getent_shadow['molecule-svc'][0] is match('!')
 
-    - name: The users marked absent and their private groups are removed
+    - name: The users marked absent and their private groups are removed, even with other members
       ansible.builtin.assert:
         that:
           - item not in ansible_facts.getent_passwd
           - item not in ansible_facts.getent_group
-      loop: [molecule-old-user, molecule-old-home]
+      loop: [molecule-old-user, molecule-old-home, molecule-old-shared]
+
+    - name: Groups that the removed user didn't own are kept
+      ansible.builtin.assert:
+        that:
+          - "'molecule-old-named' not in ansible_facts.getent_passwd"
+          - ansible_facts.getent_group['molecule-old-named'][2] == "molecule-member"
+          - "'molecule-extra' in ansible_facts.getent_group"
 
     - name: Read home directories
       ansible.builtin.stat:
@@ -89,7 +120,7 @@
       loop: [alice, bob, carol, molecule-svc, molecule-old-user, molecule-old-home]
       register: homes
 
-    - name: Homes exist only for regular users, and are removed only with force_remove
+    - name: Homes exist only for regular users, and are removed only with remove_home
       ansible.builtin.assert:
         that: homes.results | map(attribute='stat.exists') | list == [true, true, true, false, false, true]
 
@@ -161,14 +192,18 @@
           - ["alice ALL=(root) NOPASSWD: /usr/bin/whoami"]
           - ["carol ALL=(root) /usr/bin/whoami"]
 
-    - name: Read the sudoers drop-in marked absent
+    - name: Read the sudoers files marked absent
       ansible.builtin.stat:
-        path: /etc/sudoers.d/95-molecule-remove
+        path: "/etc/sudoers.d/{{ item }}"
+      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-ignored]
       register: sudoers_removed
 
-    - name: The sudoers drop-in marked absent is removed
+    - name: The sudoers rules and drop-in marked absent are removed
       ansible.builtin.assert:
-        that: not sudoers_removed.stat.exists
+        that: not item.stat.exists
+      loop: "{{ sudoers_removed.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Run the commands that Alice may run without a password
       ansible.builtin.command: runuser --user alice -- sudo --non-interactive {{ item }}
@@ -185,3 +220,72 @@
       changed_when: false
       register: sudo_denied
       failed_when: sudo_denied.rc == 0
+
+    - name: Check that a missing primary group is refused
+      block:
+        - name: Apply the role with a missing primary group
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_users:
+              - { name: molecule-typo, group: molecule-missing }
+
+        - name: Fail when the role accepts the missing group
+          ansible.builtin.fail:
+            msg: The role accepted a primary group that doesn't exist
+      rescue:
+        - name: The missing group is named in the error
+          ansible.builtin.assert:
+            that: ansible_failed_result.msg is search('Group molecule-missing does not exist')
+
+    - name: Check that a new user with the name of an existing group is refused
+      block:
+        - name: Apply the role with a new user with the name of an existing group
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_users:
+              - { name: molecule-name-taken }
+
+        - name: Fail when the role accepts the new user
+          ansible.builtin.fail:
+            msg: The role accepted a new user with the name of an existing group
+      rescue:
+        - name: The existing group is named in the error
+          ansible.builtin.assert:
+            that: ansible_failed_result.results[0].msg is search("a group named 'molecule-name-taken' already exists")
+
+    - name: Check that a user is not removed when another user has their private group
+      block:
+        - name: Apply the role with a user whose private group is used by another user
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_users:
+              - { name: molecule-landlord, state: absent }
+
+        - name: Fail when the role removes the user
+          ansible.builtin.fail:
+            msg: The role removed a user whose private group is the primary group of another user
+      rescue:
+        - name: The other user is named in the error
+          ansible.builtin.assert:
+            that: "ansible_failed_result.msg is search('primary group of other users: molecule-tenant')"
+
+    - name: Read groups and users again
+      ansible.builtin.getent:
+        database: "{{ item }}"
+      loop: [group, passwd]
+
+    - name: The user that can't be removed still exists
+      ansible.builtin.assert:
+        that:
+          - "'molecule-landlord' in ansible_facts.getent_passwd"
+          - "'molecule-landlord' in ansible_facts.getent_group"
+
+    - name: The refused group and users were not created
+      ansible.builtin.assert:
+        that:
+          - "'molecule-missing' not in ansible_facts.getent_group"
+          - "'molecule-typo' not in ansible_facts.getent_passwd"
+          - "'molecule-name-taken' not in ansible_facts.getent_passwd"

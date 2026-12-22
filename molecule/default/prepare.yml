@@ -69,7 +69,14 @@
         name: "{{ item }}"
         create_home: true
         state: present
-      loop: [molecule-old-user, molecule-old-home]
+      loop: [molecule-old-user, molecule-old-home, molecule-old-shared]
+      become: true
+
+    - name: Add another member to the private group of a user that the role must remove
+      ansible.builtin.user:
+        name: molecule-member
+        groups: [molecule-old-shared]
+        append: true
       become: true
 
     - name: Add the sudoers files that the role must remove

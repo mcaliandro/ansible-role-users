@@ -39,6 +39,7 @@
         groups: [molecule-system]
       - { name: molecule-old-user, state: absent, force_remove: true }
       - { name: molecule-old-home, state: absent }
+      - { name: molecule-old-shared, state: absent }
 
     users_authorized_keys:
       - user: alice

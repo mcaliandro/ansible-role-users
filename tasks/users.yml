@@ -5,19 +5,12 @@
     remove_user: "{{ (item.state is defined and item.state == 'absent') }}"
     system_user: "{{ item.system | default(false) }}"
 
-- name: "Users: user is planned to be removed"
-  block:
-    - name: "Users: remove user"
-      ansible.builtin.user:
-        name: "{{ item.name }}"
-        remove: "{{ item.force_remove | default(false) }}"
-        force: "{{ item.force_remove | default(false) }}"
-        state: absent
-
-    - name: "Users: remove primary group of deleted user"
-      ansible.builtin.group:
-        name: "{{ item.name }}"
-        state: absent
+- name: "Users: remove user"
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    remove: "{{ item.force_remove | default(false) }}"
+    force: "{{ item.force_remove | default(false) }}"
+    state: absent
   when: remove_user
 
 - name: "Users: a system user is planned to be created"

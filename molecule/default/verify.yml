@@ -80,7 +80,7 @@
     - name: Supplementary groups are kept when omitted and cleared by an empty list
       ansible.builtin.assert:
         that:
-          - id_cmd.results[4].stdout.split() == ['molecule-member', 'molecule-extra']
+          - id_cmd.results[4].stdout.split() == ['molecule-member', 'molecule-extra', 'molecule-old-shared']
           - id_cmd.results[5].stdout.split() == ['molecule-cleared']
 
     - name: Passwords are set, or locked when missing or requested
@@ -97,6 +97,12 @@
           - item not in ansible_facts.getent_passwd
           - item not in ansible_facts.getent_group
       loop: [molecule-old-user, molecule-old-home]
+
+    - name: The group of a removed user is kept while it has other members
+      ansible.builtin.assert:
+        that:
+          - "'molecule-old-shared' not in ansible_facts.getent_passwd"
+          - ansible_facts.getent_group['molecule-old-shared'][2] == "molecule-member"
 
     - name: Read home directories
       ansible.builtin.stat:

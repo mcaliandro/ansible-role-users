@@ -54,7 +54,7 @@ List of common fields for both regular and system users:
 - `shell` (optional): user's shell; by default, regular user is set with `/bin/bash`, system user with `/sbin/nologin`;
 - `uid` (optional): user's UID; by default, a regular user must have `1000 <= UID <= 65533`, while a system user `1 <= UID <= 999`;
 - `system` (optional): whether the user is a system user (`system=true`) or a regular (`system=false`, default);
-- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; 
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; the group with the same name is removed too, unless other users still use it;
 - `force_remove` (optional but allowed only if `state=absent`): delete the user along with its home directory; by default, the role does not forces removal.
 
 For a regular user, the role creates automatically the home directory, while these additional fields should be specified:

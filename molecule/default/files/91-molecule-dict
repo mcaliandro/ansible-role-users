@@ -1,0 +1,1 @@
+carol ALL=(root) /usr/bin/whoami

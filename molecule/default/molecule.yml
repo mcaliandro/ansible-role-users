@@ -1,0 +1,38 @@
+---
+dependency:
+  name: galaxy
+  options:
+    requirements-file: ${MOLECULE_PROJECT_DIRECTORY}/requirements.yml
+
+driver:
+  name: default
+  options:
+    managed: false
+
+ansible:
+  cfg:
+    defaults:
+      roles_path: ${MOLECULE_PROJECT_DIRECTORY}/..
+      log_path: ${MOLECULE_SCENARIO_DIRECTORY}/molecule.log
+    ssh_connection:
+      pipelining: true
+  executor:
+    args:
+      ansible_playbook:
+        - --inventory=${MOLECULE_SCENARIO_DIRECTORY}/inventory.yml
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+
+scenario:
+  # No destroy.yml on purpose: 'destroy' only resets Molecule's state.
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

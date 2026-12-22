@@ -1,0 +1,187 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+
+  vars:
+    password_hash: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+    alice_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKlpl4/skNbLulbaFSzoFdgFiGn8aMXZrcAflAOnlWyk alice1@molecule
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKMbvu9nGQjhFT9+iToV8FM4zI4/69hD2x939k5/wZc1 alice2@molecule
+    carol_keys:
+      - from="192.0.2.0/24",no-pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFTfHlOzlwX7da+f0vUtSMNA78Hn1qBNy7gKssPNudfM carol@molecule
+
+  tasks:
+    - name: Read groups, users and passwords
+      ansible.builtin.getent:
+        database: "{{ item }}"
+      loop: [group, passwd, shadow]
+
+    - name: The regular and system groups have their GID
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_group['molecule-admins'][1] == "2000"
+          - ansible_facts.getent_group['molecule-system'][1] == "450"
+
+    - name: The group marked absent is removed
+      ansible.builtin.assert:
+        that: "'molecule-old-group' not in ansible_facts.getent_group"
+
+    - name: Alice has her UID, private group, description, home and default shell
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd.alice[1:] == ['2001', '2001', 'Alice Molecule', '/home/alice', '/bin/bash']
+          - ansible_facts.getent_group.alice[1] == "2001"
+
+    - name: Bob is a regular user with a private group and the requested shell
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd.bob[1] | int >= 1000
+          - ansible_facts.getent_passwd.bob[2] == ansible_facts.getent_group.bob[1]
+          - ansible_facts.getent_passwd.bob[5] == "/bin/sh"
+
+    - name: Carol has an existing group as primary group and no private group
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd.carol[2] == "2000"
+          - "'carol' not in ansible_facts.getent_group"
+
+    - name: The system user has its UID, private group and no login shell
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd['molecule-svc'][1] == "451"
+          - ansible_facts.getent_passwd['molecule-svc'][2] == "451"
+          - ansible_facts.getent_passwd['molecule-svc'][5] == "/sbin/nologin"
+
+    - name: Read supplementary groups
+      ansible.builtin.command: id --name --groups {{ item }}
+      loop: [alice, bob, carol, molecule-svc]
+      changed_when: false
+      register: id_cmd
+
+    - name: Users are only in the requested groups
+      ansible.builtin.assert:
+        that:
+          - id_cmd.results[0].stdout.split() == ['alice', 'molecule-admins']
+          - id_cmd.results[1].stdout.split() == ['bob']
+          - id_cmd.results[2].stdout.split() == ['molecule-admins']
+          - id_cmd.results[3].stdout.split() == ['molecule-svc', 'molecule-system']
+
+    - name: Passwords are set, or locked when missing or requested
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_shadow.alice[0] == password_hash
+          - ansible_facts.getent_shadow.bob[0] is match('!')
+          - ansible_facts.getent_shadow.carol[0] == '!' ~ password_hash
+          - ansible_facts.getent_shadow['molecule-svc'][0] is match('!')
+
+    - name: The users marked absent and their private groups are removed
+      ansible.builtin.assert:
+        that:
+          - item not in ansible_facts.getent_passwd
+          - item not in ansible_facts.getent_group
+      loop: [molecule-old-user, molecule-old-home]
+
+    - name: Read home directories
+      ansible.builtin.stat:
+        path: "/home/{{ item }}"
+      loop: [alice, bob, carol, molecule-svc, molecule-old-user, molecule-old-home]
+      register: homes
+
+    - name: Homes exist only for regular users, and are removed only with force_remove
+      ansible.builtin.assert:
+        that: homes.results | map(attribute='stat.exists') | list == [true, true, true, false, false, true]
+
+    - name: Read the attributes of the authorized keys
+      ansible.builtin.stat:
+        path: "/home/{{ item }}/.ssh/authorized_keys"
+      loop: [alice, carol]
+      register: key_files
+
+    - name: Read the authorized keys
+      ansible.builtin.slurp:
+        src: "/home/{{ item }}/.ssh/authorized_keys"
+      loop: [alice, carol]
+      register: keys
+
+    - name: Authorized keys belong to the user and have private permissions
+      ansible.builtin.assert:
+        that:
+          - item.stat.pw_name == item.item
+          - item.stat.mode == "0600"
+      loop: "{{ key_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Authorized keys are the listed ones, options included
+      ansible.builtin.assert:
+        that:
+          - (keys.results[0].content | b64decode).splitlines() == alice_keys
+          - (keys.results[1].content | b64decode).splitlines() == carol_keys
+
+    - name: Read the attributes of the sudoers files
+      ansible.builtin.stat:
+        path: "/etc/sudoers.d/{{ item }}"
+      loop: &sudoers_files
+        - 10-molecule-group
+        - 11-molecule-user
+        - 12-molecule-defaults
+        - 90-molecule-string
+        - 91-molecule-dict
+      register: sudoers_stat
+
+    - name: Read the sudoers files
+      ansible.builtin.slurp:
+        src: "/etc/sudoers.d/{{ item }}"
+      loop: *sudoers_files
+      register: sudoers
+
+    - name: Sudoers files belong to root and are read-only
+      ansible.builtin.assert:
+        that:
+          - item.stat.pw_name == "root"
+          - item.stat.gr_name == "root"
+          - item.stat.mode == "0440"
+      loop: "{{ sudoers_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Sudoers files have the expected content
+      ansible.builtin.assert:
+        that: (item.0.content | b64decode).splitlines() == item.1
+      loop: "{{ sudoers.results | zip(expected) }}"
+      loop_control:
+        label: "{{ item.0.item }}"
+      vars:
+        expected:
+          - ["%molecule-admins ALL=(ALL) /usr/bin/systemctl, /usr/bin/journalctl"]
+          - ["Defaults:alice !use_pty", "alice ALL=(root)NOEXEC:NOPASSWD: /usr/bin/id"]
+          - ["bob ALL=(ALL) ALL"]
+          - ["alice ALL=(root) NOPASSWD: /usr/bin/whoami"]
+          - ["carol ALL=(root) /usr/bin/whoami"]
+
+    - name: Read the sudoers drop-in marked absent
+      ansible.builtin.stat:
+        path: /etc/sudoers.d/95-molecule-remove
+      register: sudoers_removed
+
+    - name: The sudoers drop-in marked absent is removed
+      ansible.builtin.assert:
+        that: not sudoers_removed.stat.exists
+
+    - name: Run the commands that Alice may run without a password
+      ansible.builtin.command: runuser --user alice -- sudo --non-interactive {{ item }}
+      loop: [/usr/bin/id -u, /usr/bin/whoami]
+      changed_when: false
+      register: sudo_allowed
+
+    - name: The rule and the drop-in are effective
+      ansible.builtin.assert:
+        that: sudo_allowed.results | map(attribute='stdout') | list == ['0', 'root']
+
+    - name: Run a command that Alice may not run without a password
+      ansible.builtin.command: runuser --user alice -- sudo --non-interactive /usr/bin/true
+      changed_when: false
+      register: sudo_denied
+      failed_when: sudo_denied.rc == 0

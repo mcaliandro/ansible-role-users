@@ -1,0 +1,64 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    users_groups:
+      - { name: molecule-admins, gid: 2000 }
+      - { name: molecule-system, system: true, gid: 450 }
+      - { name: molecule-old-group, state: absent }
+
+    users_users:
+      - name: alice
+        uid: 2001
+        gecos: Alice Molecule
+        groups: [molecule-admins]
+        password: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+      - name: bob
+        shell: /bin/sh
+        groups: []
+      - name: carol
+        group: molecule-admins
+        groups: []
+        password: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+        password_lock: true
+      - name: molecule-svc
+        system: true
+        uid: 451
+        groups: [molecule-system]
+      - { name: molecule-old-user, state: absent, force_remove: true }
+      - { name: molecule-old-home, state: absent }
+
+    users_authorized_keys:
+      - user: alice
+        ssh_keys:
+          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKlpl4/skNbLulbaFSzoFdgFiGn8aMXZrcAflAOnlWyk alice1@molecule
+          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKMbvu9nGQjhFT9+iToV8FM4zI4/69hD2x939k5/wZc1 alice2@molecule
+      - user: carol
+        ssh_keys:
+          - from="192.0.2.0/24",no-pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFTfHlOzlwX7da+f0vUtSMNA78Hn1qBNy7gKssPNudfM carol@molecule
+
+    users_sudoers_rules:
+      - file: 10-molecule-group
+        group: molecule-admins
+        commands: [/usr/bin/systemctl, /usr/bin/journalctl]
+      - file: 11-molecule-user
+        user: alice
+        runas: root
+        commands: [/usr/bin/id]
+        defaults: ["!use_pty"]
+        noexec: true
+        nopassword: true
+      - file: 12-molecule-defaults
+        user: bob
+
+    users_sudoers_dropin_files:
+      - 90-molecule-string
+      - file: 91-molecule-dict
+      - file: 95-molecule-remove
+        state: absent
+
+  roles:
+    - role: mcaliandro.users

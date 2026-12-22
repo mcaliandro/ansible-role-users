@@ -5,13 +5,45 @@
     remove_user: "{{ (item.state is defined and item.state == 'absent') }}"
     system_user: "{{ item.system | default(false) }}"
 
-- name: "Users: remove user"
-  ansible.builtin.user:
-    name: "{{ item.name }}"
-    remove: "{{ item.force_remove | default(false) }}"
-    force: "{{ item.force_remove | default(false) }}"
-    state: absent
+- name: "Users: a user is planned to be removed"
   when: remove_user
+  vars:
+    __users_accounts: "{{ __users_current_passwd.ansible_facts.getent_passwd }}"
+    __users_own_gid: "{{ (__users_current_group.ansible_facts.getent_group[item.name] | default([none, none]))[1] }}"
+    __users_owns_group: "{{ (__users_accounts[item.name] | default([none, none, '']))[2] == __users_own_gid }}"
+    __users_tenants: >-
+      {{ __users_accounts | dict2items | rejectattr('key', 'equalto', item.name)
+         | selectattr('value.2', 'equalto', __users_own_gid) | map(attribute='key') | list }}
+  block:
+    - name: "Users: read the current users"
+      ansible.builtin.getent:
+        database: passwd
+      register: __users_current_passwd
+
+    - name: "Users: read the current groups"
+      ansible.builtin.getent:
+        database: group
+      register: __users_current_group
+
+    - name: "Users: check that no other user has the private group as primary group"
+      ansible.builtin.assert:
+        that: __users_tenants | length == 0
+        fail_msg: >-
+          Error: the group '{{ item.name }}' is the primary group of other users: {{ __users_tenants | join(', ') }}.
+          Change their primary group before removing the user '{{ item.name }}'.
+      when: __users_owns_group
+
+    - name: "Users: remove user"
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        remove: "{{ item.remove_home | default(false) }}"
+        state: absent
+
+    - name: "Users: remove the private group of the user"
+      ansible.builtin.group:
+        name: "{{ item.name }}"
+        state: absent
+      when: __users_owns_group
 
 - name: "Users: a system user is planned to be created"
   block:

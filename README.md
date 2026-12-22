@@ -43,7 +43,7 @@ For example:
 ```yaml
 users_users:
   - { name: alice, groups: [sysadmin], password: "HASHED_PASSWORD" }
-  - { name: bob, state: absent, force_remove: true }
+  - { name: bob, state: absent, remove_home: true }
 ```
 
 List of common fields for both regular and system users:
@@ -54,8 +54,8 @@ List of common fields for both regular and system users:
 - `shell` (optional): user's shell; by default, regular user is set with `/bin/bash`, system user with `/sbin/nologin`;
 - `uid` (optional): user's UID; by default, a regular user must have `1000 <= UID <= 65533`, while a system user `1 <= UID <= 999`;
 - `system` (optional): whether the user is a system user (`system=true`) or a regular (`system=false`, default);
-- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; the group with the same name is removed too, unless other users still use it;
-- `force_remove` (optional but allowed only if `state=absent`): delete the user along with its home directory; by default, the role does not forces removal.
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; the user's private group (primary group with the same name) is removed too, even if it has other members, but the role stops if it is the primary group of another user; a primary group with a different name is kept;
+- `remove_home` (optional but allowed only if `state=absent`): delete the user along with its home directory and mail spool; by default, they are kept. The role stops if the user is logged in or has running processes.
 
 For a regular user, the role creates automatically the home directory, while these additional fields should be specified:
 - `password` (optional): the encrypted hash of the user's password; if not set, the role disable/locks the password (same effect of `password_lock=true`);

@@ -8,6 +8,7 @@
     users_groups:
       - { name: molecule-admins, gid: 2000 }
       - { name: molecule-system, system: true, gid: 450 }
+      - { name: molecule-shared, gid: 2100 }
       - { name: molecule-old-group, state: absent }
 
     users_users:
@@ -24,6 +25,12 @@
         groups: []
         password: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
         password_lock: true
+      - { name: dave, uid: 2010, group: molecule-shared }
+      - { name: erin, uid: 2011, group: molecule-shared }
+      - name: molecule-svc-shared
+        system: true
+        uid: 452
+        group: molecule-existing
       - name: molecule-svc
         system: true
         uid: 451

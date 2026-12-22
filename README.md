@@ -49,7 +49,7 @@ users_users:
 List of common fields for both regular and system users:
 - `name` (mandatory): name of the user;
 - `gecos` (optional): description of the account;
-- `group` (optional): primary group associated to the user; by default, if `group` is not set, the role creates automatically a primary group with the same name of the user;
+- `group` (optional): primary group associated to the user; it must already exist on the host or be listed in `users_groups`, and the role doesn't change its GID; by default, if `group` is not set, the role creates automatically a primary group with the same name of the user (and with `GID = UID`, if `uid` is set);
 - `groups` (optional): list of supplementary groups; by default, the list is empty;
 - `shell` (optional): user's shell; by default, regular user is set with `/bin/bash`, system user with `/sbin/nologin`;
 - `uid` (optional): user's UID; by default, a regular user must have `1000 <= UID <= 65533`, while a system user `1 <= UID <= 999`;

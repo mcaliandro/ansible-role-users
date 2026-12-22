@@ -36,6 +36,14 @@
         mode: "0644"
       become: true
 
+    - name: Add a group that the role must not change
+      ansible.builtin.group:
+        name: molecule-existing
+        gid: 460
+        system: true
+        state: present
+      become: true
+
     - name: Add the groups that the role must remove
       ansible.builtin.group:
         name: molecule-old-group

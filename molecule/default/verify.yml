@@ -54,6 +54,15 @@
           - ansible_facts.getent_passwd['molecule-svc'][2] == "451"
           - ansible_facts.getent_passwd['molecule-svc'][5] == "/sbin/nologin"
 
+    - name: Users with different UIDs share a primary group that keeps its GID
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_group['molecule-shared'][1] == "2100"
+          - ansible_facts.getent_group['molecule-existing'][1] == "460"
+          - ansible_facts.getent_passwd.dave[1:3] == ['2010', '2100']
+          - ansible_facts.getent_passwd.erin[1:3] == ['2011', '2100']
+          - ansible_facts.getent_passwd['molecule-svc-shared'][1:3] == ['452', '460']
+
     - name: Read supplementary groups
       ansible.builtin.command: id --name --groups {{ item }}
       loop: [alice, bob, carol, molecule-svc]
@@ -185,3 +194,28 @@
       changed_when: false
       register: sudo_denied
       failed_when: sudo_denied.rc == 0
+
+    - name: Check that a missing primary group is refused
+      block:
+        - name: Apply the role with a missing primary group
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_users:
+              - { name: molecule-typo, group: molecule-missing }
+
+        - name: Fail when the role accepts the missing group
+          ansible.builtin.fail:
+            msg: The role accepted a primary group that doesn't exist
+      rescue:
+        - name: The missing group is named in the error
+          ansible.builtin.assert:
+            that: ansible_failed_result.msg is search('Group molecule-missing does not exist')
+
+    - name: Read the groups again
+      ansible.builtin.getent:
+        database: group
+
+    - name: The missing group was not created
+      ansible.builtin.assert:
+        that: "'molecule-missing' not in ansible_facts.getent_group"

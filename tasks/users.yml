@@ -32,10 +32,11 @@
 
     - name: "Users(system): create primary group for the user"
       ansible.builtin.group:
-        name: "{{ item.group | default(item.name) }}"
+        name: "{{ item.name }}"
         gid: "{{ item.uid | default(omit) }}"
         system: true
         state: present
+      when: item.group is not defined
 
     - name: "Users(system): create new user"
       ansible.builtin.user:
@@ -63,9 +64,10 @@
 
     - name: "Users(regular): create primary group for the user"
       ansible.builtin.group:
-        name: "{{ item.group | default(item.name) }}"
+        name: "{{ item.name }}"
         gid: "{{ item.uid | default(omit) }}"
         state: present
+      when: item.group is not defined
 
     - name: "Users(regular): create new regular user"
       ansible.builtin.user:

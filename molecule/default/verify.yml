@@ -176,14 +176,18 @@
           - ["alice ALL=(root) NOPASSWD: /usr/bin/whoami"]
           - ["carol ALL=(root) /usr/bin/whoami"]
 
-    - name: Read the sudoers drop-in marked absent
+    - name: Read the sudoers files marked absent
       ansible.builtin.stat:
-        path: /etc/sudoers.d/95-molecule-remove
+        path: "/etc/sudoers.d/{{ item }}"
+      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-group]
       register: sudoers_removed
 
-    - name: The sudoers drop-in marked absent is removed
+    - name: The sudoers rules and drop-in marked absent are removed
       ansible.builtin.assert:
-        that: not sudoers_removed.stat.exists
+        that: not item.stat.exists
+      loop: "{{ sudoers_removed.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Run the commands that Alice may run without a password
       ansible.builtin.command: runuser --user alice -- sudo --non-interactive {{ item }}

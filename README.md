@@ -75,7 +75,7 @@ users_authorized_keys:
 ```
 
 ### Manage sudoers
-Use the list `users_sudoers_rules` to add sudoers rules using `community.general.sudoers` module.
+Use the list `users_sudoers_rules` to add or remove sudoers rules using `community.general.sudoers` module.
 The rules will be stored as dedicated dropin files within the directory `/etc/sudoers.d/`.
 
 For example:
@@ -84,11 +84,13 @@ users_sudoers_rules:
   - file: 10-sysadmin-group
     group: sysadmin
     commands: ['/usr/bin/systemctl']
+  - { file: 20-developer-group, state: absent }
 ```
 
 **NOTE**: This role makes distinction between rules to be applied to a user or a group. So, you cannot apply the same rule by specifying both `group` and `user` fields.
 
 - `file` (mandatory): filename associated to the sudoers rule;
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) the rule; to remove it, only `file` is needed;
 - `user` (mandatory, but not in conjunction with `group`): the user the sudoers rule is applied to;
 - `group` (mandatory, but not in conjuction with `user`): the group the sudoers rule is applied to;
 - `defaults` (optional): list of `Defaults` directives to include in the rule; by default, the list is empty;

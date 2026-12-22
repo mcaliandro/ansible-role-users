@@ -72,11 +72,12 @@
       loop: [molecule-old-user, molecule-old-home]
       become: true
 
-    - name: Add a sudoers drop-in that the role must remove
+    - name: Add the sudoers files that the role must remove
       ansible.builtin.copy:
         content: "molecule-nobody ALL=(root) /usr/bin/whoami\n"
-        dest: /etc/sudoers.d/95-molecule-remove
+        dest: "/etc/sudoers.d/{{ item }}"
         owner: root
         group: root
         mode: "0440"
+      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-group]
       become: true

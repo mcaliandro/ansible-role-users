@@ -62,6 +62,8 @@
         nopassword: true
       - file: 12-molecule-defaults
         user: bob
+      - { file: 96-molecule-rule, state: absent }
+      - { file: 97-molecule-rule-group, group: molecule-admins, state: absent }
 
     users_sudoers_dropin_files:
       - 90-molecule-string

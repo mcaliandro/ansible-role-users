@@ -23,21 +23,13 @@
         fail_msg: "Error: UID for a system user is not within the range [1, 999]"
       when: item.uid is defined
 
-    - name: "Users(system): create primary group for the user"
-      ansible.builtin.group:
-        name: "{{ item.name }}"
-        gid: "{{ item.uid | default(omit) }}"
-        system: true
-        state: present
-      when: item.group is not defined
-
     - name: "Users(system): create new user"
       ansible.builtin.user:
         name: "{{ item.name }}"
         comment: "{{ item.gecos | default(omit) }}"
         create_home: false
         password_lock: true
-        group: "{{ item.group | default(item.name) }}"
+        group: "{{ item.group | default(omit) }}"
         groups: "{{ item.groups | default(omit) }}"
         shell: "{{ item.shell | default(users_system_user_default_shell) }}"
         uid: "{{ item.uid | default(omit) }}"
@@ -55,13 +47,6 @@
         fail_msg: "Error: UID for a regular user is not within the range [1000, 65533]"
       when: item.uid is defined
 
-    - name: "Users(regular): create primary group for the user"
-      ansible.builtin.group:
-        name: "{{ item.name }}"
-        gid: "{{ item.uid | default(omit) }}"
-        state: present
-      when: item.group is not defined
-
     - name: "Users(regular): create new regular user"
       ansible.builtin.user:
         name: "{{ item.name }}"
@@ -69,7 +54,7 @@
         create_home: true
         password: "{{ item.password | default(users_regular_user_default_password) }}"
         password_lock: "{{ item.password_lock | default(omit) }}"
-        group: "{{ item.group | default(item.name) }}"
+        group: "{{ item.group | default(omit) }}"
         groups: "{{ item.groups | default(omit) }}"
         shell: "{{ item.shell | default(users_regular_user_default_shell) }}"
         uid: "{{ item.uid | default(omit) }}"

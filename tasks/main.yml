@@ -7,6 +7,10 @@
     label: "{{ item.name }}"
   when: users_groups | length > 0
 
+- name: Include tasks to check the new users
+  ansible.builtin.include_tasks: users_check.yml
+  when: users_users | length > 0
+
 - name: Include tasks to configure users
   ansible.builtin.include_tasks: users.yml
   loop: "{{ users_users }}"

@@ -44,6 +44,19 @@
         state: present
       become: true
 
+    - name: Add a group with the GID that a new user would get
+      ansible.builtin.group:
+        name: molecule-gid-taken
+        gid: 2020
+        state: present
+      become: true
+
+    - name: Add a group with the name of a user that the role must refuse
+      ansible.builtin.group:
+        name: molecule-name-taken
+        state: present
+      become: true
+
     - name: Add a supplementary group
       ansible.builtin.group:
         name: molecule-extra

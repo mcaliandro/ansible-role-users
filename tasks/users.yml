@@ -45,7 +45,7 @@
         create_home: false
         password_lock: true
         group: "{{ item.group | default(item.name) }}"
-        groups: "{{ item.groups | default('') | join(',') }}"
+        groups: "{{ item.groups | default(omit) }}"
         shell: "{{ item.shell | default(users_system_user_default_shell) }}"
         uid: "{{ item.uid | default(omit) }}"
         system: true
@@ -77,7 +77,7 @@
         password: "{{ item.password | default(users_regular_user_default_password) }}"
         password_lock: "{{ item.password_lock | default(omit) }}"
         group: "{{ item.group | default(item.name) }}"
-        groups: "{{ item.groups | default('') | join(',') }}"
+        groups: "{{ item.groups | default(omit) }}"
         shell: "{{ item.shell | default(users_regular_user_default_shell) }}"
         uid: "{{ item.uid | default(omit) }}"
         state: present

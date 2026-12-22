@@ -65,7 +65,7 @@
 
     - name: Read supplementary groups
       ansible.builtin.command: id --name --groups {{ item }}
-      loop: [alice, bob, carol, molecule-svc]
+      loop: [alice, bob, carol, molecule-svc, molecule-member, molecule-cleared]
       changed_when: false
       register: id_cmd
 
@@ -76,6 +76,12 @@
           - id_cmd.results[1].stdout.split() == ['bob']
           - id_cmd.results[2].stdout.split() == ['molecule-admins']
           - id_cmd.results[3].stdout.split() == ['molecule-svc', 'molecule-system']
+
+    - name: Supplementary groups are kept when omitted and cleared by an empty list
+      ansible.builtin.assert:
+        that:
+          - id_cmd.results[4].stdout.split() == ['molecule-member', 'molecule-extra']
+          - id_cmd.results[5].stdout.split() == ['molecule-cleared']
 
     - name: Passwords are set, or locked when missing or requested
       ansible.builtin.assert:

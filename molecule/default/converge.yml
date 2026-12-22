@@ -27,6 +27,8 @@
         password_lock: true
       - { name: dave, uid: 2010, group: molecule-shared }
       - { name: erin, uid: 2011, group: molecule-shared }
+      - { name: molecule-member, shell: /bin/sh }
+      - { name: molecule-cleared, groups: [] }
       - name: molecule-svc-shared
         system: true
         uid: 452

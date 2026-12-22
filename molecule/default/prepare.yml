@@ -44,6 +44,20 @@
         state: present
       become: true
 
+    - name: Add a supplementary group
+      ansible.builtin.group:
+        name: molecule-extra
+        state: present
+      become: true
+
+    - name: Add the users with a supplementary group
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: [molecule-extra]
+        state: present
+      loop: [molecule-member, molecule-cleared]
+      become: true
+
     - name: Add the groups that the role must remove
       ansible.builtin.group:
         name: molecule-old-group

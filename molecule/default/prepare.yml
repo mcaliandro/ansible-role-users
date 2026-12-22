@@ -99,5 +99,5 @@
         owner: root
         group: root
         mode: "0440"
-      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-group]
+      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-ignored]
       become: true

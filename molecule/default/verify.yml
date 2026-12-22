@@ -194,7 +194,7 @@
     - name: Read the sudoers files marked absent
       ansible.builtin.stat:
         path: "/etc/sudoers.d/{{ item }}"
-      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-group]
+      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-ignored]
       register: sudoers_removed
 
     - name: The sudoers rules and drop-in marked absent are removed

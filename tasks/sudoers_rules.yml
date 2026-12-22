@@ -3,7 +3,10 @@
 - name: "Sudoers rules: check conflicts between 'group' and 'user' fields"
   ansible.builtin.fail:
     msg: "Error: 'group' cannot be used in conjunction with 'user' field, and viceversa."
-  when: (item.group is defined) and (item.user is defined)
+  when:
+    - item.state | default('present') != 'absent'
+    - item.group is defined
+    - item.user is defined
 
 - name: "Sudoers rules: remove rule"
   community.general.sudoers:

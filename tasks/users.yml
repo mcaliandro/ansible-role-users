@@ -84,7 +84,8 @@
         name: "{{ item.name }}"
         comment: "{{ item.gecos | default(omit) }}"
         create_home: true
-        password: "{{ item.password | default(users_regular_user_default_password) }}"
+        password: "{{ item.password | default(omit) }}"
+        update_password: "{{ item.update_password | default(omit) }}"
         password_lock: "{{ item.password_lock | default(omit) }}"
         group: "{{ item.group | default(omit) }}"
         groups: "{{ item.groups | default(omit) }}"

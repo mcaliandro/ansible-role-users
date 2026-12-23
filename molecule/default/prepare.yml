@@ -3,6 +3,10 @@
   hosts: all
   gather_facts: false
 
+  vars:
+    password_hash: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+    own_password_hash: "$6$moleculeown$Ze1AyA3RuZTTnwDWpNrbyEsxdKzmsze0MWx1YWmlj36kDc3j5D.6SBNJsHL/NXWi2.ecs4.2g5foTbSDGTGZh0"
+
   tasks:
     - name: Wait until SSH answers
       ansible.builtin.wait_for_connection:
@@ -69,6 +73,31 @@
         groups: [molecule-extra]
         state: present
       loop: [molecule-member, molecule-cleared]
+      become: true
+
+    - name: Add the users with their own password
+      ansible.builtin.user:
+        name: "{{ item }}"
+        password: "{{ own_password_hash }}"
+        state: present
+      loop: [molecule-pw-kept, molecule-pw-reset, molecule-pw-once]
+      become: true
+
+    - name: Add the users with their own password, locked
+      ansible.builtin.user:
+        name: "{{ item }}"
+        password: "{{ own_password_hash }}"
+        password_lock: true
+        state: present
+      loop: [molecule-pw-locked, molecule-pw-once-unlocked]
+      become: true
+
+    - name: Add a locked user with the password that the role sets
+      ansible.builtin.user:
+        name: molecule-pw-unlocked
+        password: "{{ password_hash }}"
+        password_lock: true
+        state: present
       become: true
 
     - name: Add the groups that the role must remove

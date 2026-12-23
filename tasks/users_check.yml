@@ -1,5 +1,17 @@
 ---
 
+- name: "Users: check that a user to unlock has a password"
+  ansible.builtin.assert:
+    that: item.password is defined
+    fail_msg: "Error: 'password_lock: false' needs a password. Set 'password' for the user '{{ item.name }}', or remove 'password_lock'."
+  loop: "{{ users_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') != 'absent'
+    - not item.system | default(false)
+    - not item.password_lock | default(true)
+
 - name: "Users: read the existing users"
   ansible.builtin.getent:
     database: passwd

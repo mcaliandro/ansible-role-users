@@ -5,6 +5,8 @@
   gather_facts: true
 
   vars:
+    password_hash: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+
     users_groups:
       - { name: molecule-admins, gid: 2000 }
       - { name: molecule-system, system: true, gid: 450 }
@@ -16,18 +18,30 @@
         uid: 2001
         gecos: Alice Molecule
         groups: [molecule-admins]
-        password: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+        password: "{{ password_hash }}"
       - name: bob
         shell: /bin/sh
         groups: []
       - name: carol
         group: molecule-admins
         groups: []
-        password: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+        password: "{{ password_hash }}"
         password_lock: true
       - { name: dave, uid: 2010, group: molecule-shared }
       - { name: erin, uid: 2011, group: molecule-shared }
-      - { name: frank, uid: 2020 }
+      - name: frank
+        uid: 2020
+        password: "{{ password_hash }}"
+        update_password: on_create
+      - { name: molecule-pw-kept, shell: /bin/sh }
+      - { name: molecule-pw-locked, shell: /bin/sh }
+      - { name: molecule-pw-reset, password: "{{ password_hash }}" }
+      - { name: molecule-pw-unlocked, password: "{{ password_hash }}", password_lock: false }
+      - { name: molecule-pw-once, password: "{{ password_hash }}", update_password: on_create }
+      - name: molecule-pw-once-unlocked
+        password: "{{ password_hash }}"
+        update_password: on_create
+        password_lock: false
       - { name: molecule-member, shell: /bin/sh }
       - { name: molecule-cleared, groups: [] }
       - name: molecule-svc-shared

@@ -12,6 +12,7 @@
       - { name: molecule-system, system: true, gid: 450 }
       - { name: molecule-shared, gid: 2100 }
       - { name: molecule-old-group, state: absent }
+      - { name: molecule-old-primary, state: absent }
 
     users_users:
       - name: alice
@@ -52,6 +53,8 @@
         system: true
         uid: 451
         groups: [molecule-system]
+      - { name: molecule-primary-moved, group: molecule-shared }
+      - { name: molecule-primary-removed, state: absent }
       - { name: molecule-old-user, state: absent, remove_home: true }
       - { name: molecule-old-home, state: absent }
       - { name: molecule-old-shared, state: absent }

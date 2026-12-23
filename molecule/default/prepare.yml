@@ -102,8 +102,17 @@
 
     - name: Add the groups that the role must remove
       ansible.builtin.group:
-        name: molecule-old-group
+        name: "{{ item }}"
         state: present
+      loop: [molecule-old-group, molecule-old-primary]
+      become: true
+
+    - name: Add the users with a primary group that the role must remove
+      ansible.builtin.user:
+        name: "{{ item }}"
+        group: molecule-old-primary
+        state: present
+      loop: [molecule-primary-moved, molecule-primary-removed]
       become: true
 
     - name: Add the users that the role must remove

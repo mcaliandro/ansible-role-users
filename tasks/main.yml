@@ -1,11 +1,11 @@
 ---
 
-- name: Include tasks to configure groups
+- name: Include tasks to add groups
   ansible.builtin.include_tasks: groups.yml
   loop: "{{ users_groups }}"
   loop_control:
     label: "{{ item.name }}"
-  when: users_groups | length > 0
+  when: item.state | default('present') != 'absent'
 
 - name: Include tasks to check the new users
   ansible.builtin.include_tasks: users_check.yml
@@ -17,6 +17,15 @@
   loop_control:
     label: "{{ item.name }}"
   when: users_users | length > 0
+
+- name: "Groups: remove groups"
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    state: absent
+  loop: "{{ users_groups }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.state | default('present') == 'absent'
 
 - name: Include tasks to configure sudoers rules
   ansible.builtin.include_tasks: sudoers_rules.yml

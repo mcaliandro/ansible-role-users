@@ -45,6 +45,7 @@
         password_lock: false
       - { name: molecule-member, shell: /bin/sh }
       - { name: molecule-cleared, groups: [] }
+      - { name: molecule-max-id, uid: 59999 }
       - name: molecule-svc-shared
         system: true
         uid: 452

@@ -31,7 +31,7 @@ users_groups:
 
 List of common fields for both regular and system groups:
 - `name` (mandatory): name of the group; 
-- `gid` (optional): group's GID; by default, a regular group must have `1000 <= GID <= 65533`, while a system group `1 <= GID <= 999`;
+- `gid` (optional): group's GID; by default, a regular group must have `1000 <= GID <= 59999`, while a system group `1 <= GID <= 999`;
 - `system` (optional): whether the group is a system group (`system=true`) or a regular (`system=false`, default);
 - `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a group; the role stops if the group is still the primary group of a user.
 
@@ -53,7 +53,7 @@ List of common fields for both regular and system users:
 - `group` (optional): primary group associated to the user; it must already exist on the host or be listed in `users_groups`, and the role doesn't change its GID; by default, if `group` is not set, the system creates a primary group with the same name of the user, and with `GID = UID` when that GID is free. If a group with that name already exists, the role stops: set `group` to use it. To choose the GID, add the group to `users_groups` and set it as `group`;
 - `groups` (optional): exact list of supplementary groups: the user is removed from any other group, and `groups: []` removes the user from all of them; by default, if `groups` is not set, the current supplementary groups are left unchanged;
 - `shell` (optional): user's shell; by default, regular user is set with `/bin/bash`, system user with `/sbin/nologin`;
-- `uid` (optional): user's UID; by default, a regular user must have `1000 <= UID <= 65533`, while a system user `1 <= UID <= 999`;
+- `uid` (optional): user's UID; by default, a regular user must have `1000 <= UID <= 59999`, while a system user `1 <= UID <= 999`;
 - `system` (optional): whether the user is a system user (`system=true`) or a regular (`system=false`, default);
 - `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a user; the user's private group (primary group with the same name) is removed too, even if it has other members, but the role stops if it is the primary group of another user; a primary group with a different name is kept;
 - `remove_home` (optional but allowed only if `state=absent`): delete the user along with its home directory and mail spool; by default, they are kept. The role stops if the user is logged in or has running processes.

@@ -1,0 +1,19 @@
+---
+- name: Check that wrong sudoers input is refused
+  block:
+    - name: Apply the role with wrong sudoers input
+      ansible.builtin.include_role:
+        name: mcaliandro.users
+      vars:
+        users_groups:
+          - { name: molecule-sudoers-refused }
+        users_sudoers_rules: "{{ refused.rules | default([]) }}"
+        users_sudoers_dropin_files: "{{ refused.dropins | default([]) }}"
+
+    - name: Fail when the role accepts the input
+      ansible.builtin.fail:
+        msg: The role accepted wrong sudoers input
+  rescue:
+    - name: The mistake is explained in the error
+      ansible.builtin.assert:
+        that: refused.error in ansible_failed_result.results[0].msg

@@ -91,16 +91,20 @@ users_sudoers_rules:
   - { file: 20-developer-group, state: absent }
 ```
 
-**NOTE**: This role makes distinction between rules to be applied to a user or a group. So, you cannot apply the same rule by specifying both `group` and `user` fields.
+**NOTE**: This role makes distinction between rules to be applied to a user or a group. So, each rule must have exactly one of the `group` and `user` fields.
 
-- `file` (mandatory): filename associated to the sudoers rule;
+**NOTE**: `sudo` ignores the files whose name contains `.` or ends in `~`, so the role refuses to add them, both as rules and as dropin files. They can still be removed with `state=absent`.
+
+The role checks the filenames and the fields before changing anything on the host, while the syntax of each file is checked with `visudo` when it is installed.
+
+- `file` (mandatory): filename associated to the sudoers rule, without `/`;
 - `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) the rule; to remove it, only `file` is needed and the other fields are ignored;
 - `user` (mandatory, but not in conjunction with `group`): the user the sudoers rule is applied to;
 - `group` (mandatory, but not in conjuction with `user`): the group the sudoers rule is applied to;
-- `defaults` (optional): list of `Defaults` directives to include in the rule; by default, the list is empty;
+- `defaults` (optional): list of `Defaults` directives to include in the rule, each written as it is; by default, the list is empty;
 - `host` (optional): the host where the rule is applied to; by default, it is set to `ALL`;
 - `runas` (optional): the target user; by default, it is set to `ALL`;
-- `commands` (optional): list of commands allowed by the rule; by default, it is set to `ALL`;
+- `commands` (optional): list of commands allowed by the rule, each written as it is (a comma within a command must be escaped as `\,`); by default, it is set to `[ALL]`;
 - `noexec` (optional): whether to prevent a command to run further sub-commands (`noexec=true`) or not (`noexec=false`, default);
 - `nopassword` (optional): whether a password is required to be prompted (`nopassword=false`, default) or not (`nopassword=true`).
 

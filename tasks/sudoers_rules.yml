@@ -1,13 +1,5 @@
 ---
 
-- name: "Sudoers rules: check conflicts between 'group' and 'user' fields"
-  ansible.builtin.fail:
-    msg: "Error: 'group' cannot be used in conjunction with 'user' field, and viceversa."
-  when:
-    - item.state | default('present') != 'absent'
-    - item.group is defined
-    - item.user is defined
-
 - name: "Sudoers rules: remove rule"
   community.general.sudoers:
     name: "{{ item.file }}"
@@ -18,10 +10,10 @@
   community.general.sudoers:
     name: "{{ item.file }}"
     group: "{{ item.group }}"
-    defaults: "{{ (item.defaults | join(',')) | default(omit) }}"
+    defaults: "{{ item.defaults | default(omit) }}"
     host: "{{ item.host | default('ALL') }}"
     runas: "{{ item.runas | default('ALL') }}"
-    commands: "{{ (item.commands | join(',')) | default('ALL') }}"
+    commands: "{{ item.commands | default(['ALL']) }}"
     noexec: "{{ item.noexec | default(false) }}"
     nopassword: "{{ item.nopassword | default(false) }}"
     state: present
@@ -29,21 +21,19 @@
   when:
     - item.state | default('present') != 'absent'
     - item.group is defined
-    - item.user is not defined
 
 - name: "Sudoers rules: manage rule for user"
   community.general.sudoers:
     name: "{{ item.file }}"
     user: "{{ item.user }}"
-    defaults: "{{ (item.defaults | join(',')) | default(omit) }}"
+    defaults: "{{ item.defaults | default(omit) }}"
     host: "{{ item.host | default('ALL') }}"
     runas: "{{ item.runas | default('ALL') }}"
-    commands: "{{ (item.commands | join(',')) | default('ALL') }}"
+    commands: "{{ item.commands | default(['ALL']) }}"
     noexec: "{{ item.noexec | default(false) }}"
     nopassword: "{{ item.nopassword | default(false) }}"
     state: present
     validation: required
   when:
     - item.state | default('present') != 'absent'
-    - item.group is not defined
     - item.user is defined

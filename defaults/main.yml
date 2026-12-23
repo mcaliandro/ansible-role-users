@@ -26,8 +26,7 @@ users_users: []
 users_authorized_keys: []
 
 # Setup sudoers rules to be managed using 'community.general.sudoers' module.
-# NOTE: You cannot apply the same rule by specifying both 'group' and 'user'
-# fields.
+# NOTE: Each rule must have exactly one of the 'group' and 'user' fields.
 # For example:
 #   users_sudoers_rules:
 #     - file: sysadmins-group

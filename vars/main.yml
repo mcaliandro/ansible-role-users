@@ -1,4 +1,4 @@
 ---
 
-users_regular_user_default_shell: /bin/bash
-users_system_user_default_shell: /sbin/nologin
+__users_regular_user_default_shell: /bin/bash
+__users_system_user_default_shell: /sbin/nologin

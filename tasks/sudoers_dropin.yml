@@ -1,16 +1,15 @@
 ---
 
-- name: "Sudoers dropin: setup flags"
-  ansible.builtin.set_fact:
-    remove_file: "{{ true if (item.state is defined) and (item.state == 'absent') else false }}"
-
-- name: "Sudoers dropin: file is planned to be removed"
+- name: "Sudoers drop-in: remove the files"
   ansible.builtin.file:
     path: "/etc/sudoers.d/{{ item.file | basename }}"
     state: absent
-  when: remove_file
+  loop: "{{ users_sudoers_dropin_files }}"
+  loop_control:
+    label: "{{ item.file | default(item) }}"
+  when: item.state | default('present') == 'absent'
 
-- name: "Sudoers dropin: upload file"
+- name: "Sudoers drop-in: upload the files"
   ansible.builtin.copy:
     src: "{{ item.file | default(item) }}"
     dest: "/etc/sudoers.d/{{ item.file | default(item) | basename }}"
@@ -18,4 +17,7 @@
     group: root
     mode: "0440"
     validate: /usr/sbin/visudo -cf %s
-  when: not remove_file
+  loop: "{{ users_sudoers_dropin_files }}"
+  loop_control:
+    label: "{{ item.file | default(item) }}"
+  when: item.state | default('present') != 'absent'

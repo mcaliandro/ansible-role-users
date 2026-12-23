@@ -12,6 +12,7 @@
       - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKMbvu9nGQjhFT9+iToV8FM4zI4/69hD2x939k5/wZc1 alice2@molecule
     carol_keys:
       - from="192.0.2.0/24",no-pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFTfHlOzlwX7da+f0vUtSMNA78Hn1qBNy7gKssPNudfM carol@molecule
+    own_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHJc3XLEt4JoxjzWKxEGPH/gowrMBBowep9R2v+7Whsc own@molecule
 
   tasks:
     - name: Read groups, users and passwords
@@ -178,6 +179,19 @@
         that:
           - (keys.results[0].content | b64decode).splitlines() == alice_keys
           - (keys.results[1].content | b64decode).splitlines() == carol_keys
+
+    - name: Read the authorized keys of the users with their own key
+      ansible.builtin.slurp:
+        src: "/home/{{ item }}/.ssh/authorized_keys"
+      loop: [molecule-keys-listed, molecule-keys-cleared, molecule-keys-unlisted]
+      register: own_keys
+
+    - name: Keys not listed are deleted, except for users not listed
+      ansible.builtin.assert:
+        that:
+          - (own_keys.results[0].content | b64decode).splitlines() == [alice_keys[0]]
+          - (own_keys.results[1].content | b64decode).splitlines() == []
+          - (own_keys.results[2].content | b64decode).splitlines() == [own_key]
 
     - name: Read the attributes of the sudoers files
       ansible.builtin.stat:
@@ -376,6 +390,39 @@
       ansible.builtin.assert:
         that: sudoers_refused.matched == 0
 
+    - name: Check that keys for a wrong user are refused
+      ansible.builtin.include_tasks: tasks/authorized_keys_refused.yml
+      loop:
+        - user: molecule-new-svc
+          users: [{ name: molecule-new-svc, system: true }]
+          error: because it is a system user
+        - user: molecule-svc
+          users: [{ name: molecule-svc, system: true }]
+          error: because it is a system user
+        - user: root
+          error: "home directory '/root' is not under '/home'"
+        - user: www-data
+          error: "home directory '/var/www' is not under '/home'"
+        - user: molecule-keys-unlisted
+          users: [{ name: molecule-keys-unlisted, state: absent }]
+          error: "the user is marked 'state: absent'"
+        - user: molecule-missing
+          error: who does not exist
+      loop_control:
+        loop_var: refused
+        label: "{{ refused.user }}"
+
+    - name: Apply the role in check mode with a new user and their keys
+      ansible.builtin.include_role:
+        name: mcaliandro.users
+        apply:
+          check_mode: true
+      vars:
+        users_users:
+          - { name: molecule-check-mode }
+        users_authorized_keys:
+          - { user: molecule-check-mode, ssh_keys: "{{ alice_keys }}" }
+
     - name: Read groups and users again
       ansible.builtin.getent:
         database: "{{ item }}"
@@ -396,5 +443,9 @@
         that:
           - "'molecule-missing' not in ansible_facts.getent_group"
           - "'molecule-sudoers-refused' not in ansible_facts.getent_group"
+          - "'molecule-keys-refused' not in ansible_facts.getent_group"
+          - "'molecule-new-svc' not in ansible_facts.getent_passwd"
+          - "'molecule-check-mode' not in ansible_facts.getent_passwd"
+          - "'molecule-keys-unlisted' in ansible_facts.getent_passwd"
           - "'molecule-typo' not in ansible_facts.getent_passwd"
           - "'molecule-name-taken' not in ansible_facts.getent_passwd"

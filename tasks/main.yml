@@ -4,6 +4,10 @@
   ansible.builtin.include_tasks: sudoers_check.yml
   when: users_sudoers_rules | length > 0 or users_sudoers_dropin_files | length > 0
 
+- name: Include tasks to check the users with authorized keys
+  ansible.builtin.include_tasks: authorized_keys_check.yml
+  when: users_authorized_keys | length > 0
+
 - name: Include tasks to add groups
   ansible.builtin.include_tasks: groups.yml
   loop: "{{ users_groups }}"
@@ -45,15 +49,6 @@
     label: "{{ item.file | default(item) }}"
   when: users_sudoers_dropin_files | length > 0
 
-- name: Set authorized keys for users
-  ansible.posix.authorized_key:
-    user: "{{ item.user }}"
-    exclusive: true
-    key: |
-      {% for key in item.ssh_keys %}
-      {{ key }}
-      {% endfor %}
-  loop: "{{ users_authorized_keys }}"
-  loop_control:
-    label: "{{ item.user }}"
+- name: Include tasks to configure authorized keys
+  ansible.builtin.include_tasks: authorized_keys.yml
   when: users_authorized_keys | length > 0

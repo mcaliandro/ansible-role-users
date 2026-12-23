@@ -19,7 +19,8 @@ users_groups: []
 #     - { name: bob, state: absent }
 users_users: []
 
-# For each user, specify the list of authorized SSH keys.
+# For each user, specify the complete list of authorized SSH keys: any other key
+# of the user is deleted.
 # For example:
 #   users_authorized_keys:
 #     - { user: alice, ssh_keys: ["ALICE's_SSH_KEY"] }

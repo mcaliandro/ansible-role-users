@@ -156,6 +156,20 @@
         state: present
       become: true
 
+    - name: Add the users with their own SSH key
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: present
+      loop: &keys_users [molecule-keys-listed, molecule-keys-cleared, molecule-keys-unlisted]
+      become: true
+
+    - name: Add the SSH key of the users
+      ansible.posix.authorized_key:
+        user: "{{ item }}"
+        key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHJc3XLEt4JoxjzWKxEGPH/gowrMBBowep9R2v+7Whsc own@molecule
+      loop: *keys_users
+      become: true
+
     - name: Add the sudoers files that the role must remove
       ansible.builtin.copy:
         content: "molecule-nobody ALL=(root) /usr/bin/whoami\n"

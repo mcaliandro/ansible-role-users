@@ -1,0 +1,20 @@
+---
+
+- name: "Authorized keys: read the current users"
+  ansible.builtin.getent:
+    database: passwd
+  register: __users_passwd
+
+- name: "Authorized keys: set the keys of the users"
+  ansible.posix.authorized_key:
+    user: "{{ item.user }}"
+    exclusive: true
+    key: |
+      {% for key in item.ssh_keys %}
+      {{ key }}
+      {% endfor %}
+  loop: "{{ users_authorized_keys }}"
+  loop_control:
+    label: "{{ item.user }}"
+  # In check mode, the new users are not created.
+  when: item.user in __users_passwd.ansible_facts.getent_passwd

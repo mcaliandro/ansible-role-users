@@ -65,6 +65,10 @@
         ssh_keys:
           - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKlpl4/skNbLulbaFSzoFdgFiGn8aMXZrcAflAOnlWyk alice1@molecule
           - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKMbvu9nGQjhFT9+iToV8FM4zI4/69hD2x939k5/wZc1 alice2@molecule
+      - user: molecule-keys-listed
+        ssh_keys:
+          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKlpl4/skNbLulbaFSzoFdgFiGn8aMXZrcAflAOnlWyk alice1@molecule
+      - { user: molecule-keys-cleared, ssh_keys: [] }
       - user: carol
         ssh_keys:
           - from="192.0.2.0/24",no-pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFTfHlOzlwX7da+f0vUtSMNA78Hn1qBNy7gKssPNudfM carol@molecule

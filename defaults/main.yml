@@ -22,9 +22,3 @@ users_authorized_keys: []
 #   - { file: 10-sysadmin, group: sysadmin, commands: [/usr/bin/systemctl] }
 #   - { file: 20-developer, state: absent }
 users_sudoers_rules: []
-
-# Sudoers drop-in files to upload or remove.
-# Example:
-#   - files/99-example
-#   - { file: 20-developer, state: absent }
-users_sudoers_dropin_files: []

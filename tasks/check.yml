@@ -54,6 +54,14 @@
   loop_control:
     label: "{{ item.file }}"
 
+- name: "Sudoers: check that a rule file is listed only once"
+  ansible.builtin.assert:
+    that: users_sudoers_rules | selectattr('file', 'eq', item.file) | length == 1
+    fail_msg: "Error: the sudoers rule file '{{ item.file }}' is listed more than once in 'users_sudoers_rules'."
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+
 - name: "Sudoers: check that sudo does not ignore the filename of a rule"
   ansible.builtin.assert:
     that: item.file is not search('[.]|~$')
@@ -61,17 +69,6 @@
   loop: "{{ users_sudoers_rules }}"
   loop_control:
     label: "{{ item.file }}"
-  when: item.state | default('present') != 'absent'
-
-- name: "Sudoers: check that sudo does not ignore the filename of a drop-in file"
-  ansible.builtin.assert:
-    that: item.file | default(item) | basename is not search('[.]|~$')
-    fail_msg: >-
-      Error: sudo ignores the file '{{ item.file | default(item) | basename }}',
-      because its name contains '.' or ends in '~'.
-  loop: "{{ users_sudoers_dropin_files }}"
-  loop_control:
-    label: "{{ item.file | default(item) }}"
   when: item.state | default('present') != 'absent'
 
 - name: "Sudoers: check that a rule has either 'user' or 'group'"

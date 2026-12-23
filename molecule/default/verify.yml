@@ -207,8 +207,7 @@
         - 11-molecule-user
         - 12-molecule-defaults
         - 13-molecule-commas
-        - 90-molecule-string
-        - 91-molecule-dict
+        - 14-molecule-runas
       register: sudoers_stat
 
     - name: Read the sudoers files
@@ -239,21 +238,19 @@
           - ["Defaults:alice !use_pty", "alice ALL=(root)NOEXEC:NOPASSWD: /usr/bin/id"]
           - ["bob ALL=(ALL) ALL"]
           - ["Defaults:alice !use_pty,timestamp_timeout=5", 'alice ALL=(ALL)NOPASSWD: /usr/bin/echo a\,b']
-          - ["alice ALL=(root) NOPASSWD: /usr/bin/whoami"]
-          - ["carol ALL=(root) /usr/bin/whoami"]
+          - ["alice ALL=(root)NOPASSWD: /usr/bin/whoami"]
 
     - name: Read the sudoers files marked absent
       ansible.builtin.stat:
         path: "/etc/sudoers.d/{{ item }}"
       loop:
-        - 95-molecule-remove
         - 96-molecule-rule
         - 97-molecule-rule-ignored
         - 98-molecule.rule
-        - 98-molecule-dropin~
+        - 98-molecule-rule~
       register: sudoers_removed
 
-    - name: The sudoers rules and drop-in marked absent are removed
+    - name: The sudoers files marked absent are removed
       ansible.builtin.assert:
         that: not item.stat.exists
       loop: "{{ sudoers_removed.results }}"
@@ -266,7 +263,7 @@
       changed_when: false
       register: sudo_allowed
 
-    - name: The rules and the drop-in are effective
+    - name: The rules are effective
       ansible.builtin.assert:
         that: sudo_allowed.results | map(attribute='stdout') | list == ['0', 'a,b', 'root']
 
@@ -397,13 +394,38 @@
           error: sudo ignores the file '99-molecule-refused~'
         - rules: [{ file: ../99-molecule-refused, state: absent }]
           error: must be a filename, without '/'
-        - dropins: [files/99-molecule.refused]
-          error: sudo ignores the file '99-molecule.refused'
-        - dropins: [{ file: 99-molecule-refused~ }]
-          error: sudo ignores the file '99-molecule-refused~'
+        - rules: [{ file: 10-molecule-group, group: molecule-admins }, { file: 10-molecule-group, state: absent }]
+          error: "'10-molecule-group' is listed more than once"
       loop_control:
         loop_var: refused
-        label: "{{ refused.rules | default(refused.dropins) }}"
+        label: "{{ refused.rules }}"
+
+    - name: Check that no sudoers file is removed when a rule can't be added
+      block:
+        - name: Apply the role with an invalid rule and a file to remove
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_sudoers_rules:
+              - { file: 10-molecule-group, state: absent }
+              - { file: 99-molecule-refused, user: alice, commands: [not-a-path] }
+
+        - name: Fail when the role accepts the invalid rule
+          ansible.builtin.fail:
+            msg: The role accepted an invalid sudoers rule
+      rescue:
+        - name: The invalid rule is refused by visudo
+          ansible.builtin.assert:
+            that: ansible_failed_result.results | selectattr('msg', 'defined') | map(attribute='msg') | join is search('Failed to validate sudoers rule')
+
+    - name: Read the sudoers file that must not be removed
+      ansible.builtin.stat:
+        path: /etc/sudoers.d/10-molecule-group
+      register: sudoers_kept
+
+    - name: The sudoers file is still there
+      ansible.builtin.assert:
+        that: sudoers_kept.stat.exists
 
     - name: Look for refused sudoers files
       ansible.builtin.find:

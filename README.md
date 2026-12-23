@@ -91,7 +91,7 @@ In check mode, the keys of the users that do not exist yet are skipped.
 
 ### Manage sudoers
 Use the list `users_sudoers_rules` to add or remove sudoers rules using `community.general.sudoers` module.
-The rules will be stored as dedicated dropin files within the directory `/etc/sudoers.d/`.
+The rules will be stored as dedicated drop-in files within the directory `/etc/sudoers.d/`.
 
 For example:
 ```yaml
@@ -104,11 +104,18 @@ users_sudoers_rules:
 
 **NOTE**: This role makes distinction between rules to be applied to a user or a group. So, each rule must have exactly one of the `group` and `user` fields.
 
-**NOTE**: `sudo` ignores the files whose name contains `.` or ends in `~`, so the role refuses to add them, both as rules and as dropin files. They can still be removed with `state=absent`.
+**NOTE**: `sudo` ignores the files whose name contains `.` or ends in `~`, so the role refuses to add them. They can still be removed with `state=absent`.
+
+**WARNING**: `state=absent` removes any file in `/etc/sudoers.d/`, even if it was not created by this role. Files like `90-cloud-init-users` may be what allows the user that Ansible connects with to run `sudo` without a password: if you remove such a file, add a rule that replaces it, or Ansible will be locked out. The role adds all the rules first and then removes the files, so both can be done in the same run:
+```yaml
+users_sudoers_rules:
+  - { file: 10-ansible, user: ansible, nopassword: true }
+  - { file: 90-cloud-init-users, state: absent }
+```
 
 The role checks the filenames and the fields before changing anything on the host, while the syntax of each file is checked with `visudo` when it is installed.
 
-- `file` (mandatory): filename associated to the sudoers rule, without `/`;
+- `file` (mandatory): filename associated to the sudoers rule, without `/`; each file can be listed only once;
 - `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) the rule; to remove it, only `file` is needed and the other fields are ignored;
 - `user` (mandatory, but not in conjunction with `group`): the user the sudoers rule is applied to;
 - `group` (mandatory, but not in conjuction with `user`): the group the sudoers rule is applied to;
@@ -118,18 +125,6 @@ The role checks the filenames and the fields before changing anything on the hos
 - `commands` (optional): list of commands allowed by the rule, each written as it is (a comma within a command must be escaped as `\,`); by default, it is set to `[ALL]`;
 - `noexec` (optional): whether to prevent a command to run further sub-commands (`noexec=true`) or not (`noexec=false`, default);
 - `nopassword` (optional): whether a password is required to be prompted (`nopassword=false`, default) or not (`nopassword=true`).
-
-If your prefer to upload custom `sudoers` dropin files to the remote host, specify them using the list `users_sudoers_dropin_files`.
-You can store your dropin files within `files/` directory of this role, or in a sub-path of your Ansible project's `inventory_dir` path.
-Dropin files on the remote host can be removed by specifying both `file=FILENAME` and `state=absent` fields.
-
-In this example, custom dropin file `99-example` is uploaded into `/etc/sudoers.d/` directory, while `20-developer-group` is removed from the same directory:
-```yaml
-users_sudoers_dropin_files:
-  - "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/sudoers.d/99-example"
-  - file: 20-developer-group
-    state: absent
-```
 
 
 Dependencies

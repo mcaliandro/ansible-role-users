@@ -178,9 +178,8 @@
         group: root
         mode: "0440"
       loop:
-        - 95-molecule-remove
         - 96-molecule-rule
         - 97-molecule-rule-ignored
         - 98-molecule.rule
-        - 98-molecule-dropin~
+        - 98-molecule-rule~
       become: true

@@ -1,14 +1,5 @@
 ---
 
-- name: "Sudoers rules: remove the rules"
-  community.general.sudoers:
-    name: "{{ item.file }}"
-    state: absent
-  loop: "{{ users_sudoers_rules }}"
-  loop_control:
-    label: "{{ item.file }}"
-  when: item.state | default('present') == 'absent'
-
 - name: "Sudoers rules: add the rules"
   community.general.sudoers:
     name: "{{ item.file }}"
@@ -26,3 +17,12 @@
   loop_control:
     label: "{{ item.file }}"
   when: item.state | default('present') != 'absent'
+
+- name: "Sudoers rules: remove the rules"
+  community.general.sudoers:
+    name: "{{ item.file }}"
+    state: absent
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when: item.state | default('present') == 'absent'

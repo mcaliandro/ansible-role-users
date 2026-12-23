@@ -26,15 +26,16 @@ For example:
 ```yaml
 users_groups:
   - { name: sysadmin, gid: 2000 }
-  - { name: developer, state: absent, force_remove: true }
+  - { name: developer, state: absent }
 ```
 
 List of common fields for both regular and system groups:
 - `name` (mandatory): name of the group; 
 - `gid` (optional): group's GID; by default, a regular group must have `1000 <= GID <= 65533`, while a system group `1 <= GID <= 999`;
 - `system` (optional): whether the group is a system group (`system=true`) or a regular (`system=false`, default);
-- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a group; 
-- `force_remove` (optional but allowed only if `state=absent`): delete the group even if it is the primary group of a user; by default, the role does not forces removal.
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) a group; the role stops if the group is still the primary group of a user.
+
+The role adds the groups first, then manages the users in the order of `users_users`, and removes the groups last. So, a group can be removed in the same run that removes its users or moves them to another primary group, but its name and GID can be used again only from the next run.
 
 ### Manage users
 Use the list `users_users` to specify the users to be added or removed from the host using `ansible.builtin.user` module.

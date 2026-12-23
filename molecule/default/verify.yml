@@ -25,9 +25,17 @@
           - ansible_facts.getent_group['molecule-admins'][1] == "2000"
           - ansible_facts.getent_group['molecule-system'][1] == "450"
 
-    - name: The group marked absent is removed
+    - name: The groups marked absent are removed
       ansible.builtin.assert:
-        that: "'molecule-old-group' not in ansible_facts.getent_group"
+        that:
+          - "'molecule-old-group' not in ansible_facts.getent_group"
+          - "'molecule-old-primary' not in ansible_facts.getent_group"
+
+    - name: The users of a removed primary group are moved or removed in the same run
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd['molecule-primary-moved'][2] == "2100"
+          - "'molecule-primary-removed' not in ansible_facts.getent_passwd"
 
     - name: Alice has her UID, private group, description, home and default shell
       ansible.builtin.assert:
@@ -309,6 +317,23 @@
           ansible.builtin.assert:
             that: ansible_failed_result.results[0].msg is search("Set 'password' for the user 'molecule-pw-locked'")
 
+    - name: Check that the primary group of a user is not removed
+      block:
+        - name: Apply the role with a group to remove that is still a primary group
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_groups:
+              - { name: molecule-existing, state: absent }
+
+        - name: Fail when the role removes the group
+          ansible.builtin.fail:
+            msg: The role removed the primary group of a user
+      rescue:
+        - name: The user is named in the error
+          ansible.builtin.assert:
+            that: ansible_failed_result.results[0].msg is search("primary group of user.*molecule-svc-shared")
+
     - name: Read groups and users again
       ansible.builtin.getent:
         database: "{{ item }}"
@@ -319,6 +344,10 @@
         that:
           - "'molecule-landlord' in ansible_facts.getent_passwd"
           - "'molecule-landlord' in ansible_facts.getent_group"
+
+    - name: The group that can't be removed still exists
+      ansible.builtin.assert:
+        that: "'molecule-existing' in ansible_facts.getent_group"
 
     - name: The refused group and users were not created
       ansible.builtin.assert:

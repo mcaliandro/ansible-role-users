@@ -1,18 +1,7 @@
 ---
 
-- name: "Groups: setup flags"
-  ansible.builtin.set_fact:
-    remove_group: "{{ true if (item.state is defined) and (item.state == 'absent') else false }}"
-    system_group: "{{ item.system | default(false) }}"
-
-- name: "Groups: group is planned to be removed"
-  ansible.builtin.group:
-    name: "{{ item.name }}"
-    force: "{{ item.force_remove | default(false) }}"
-    state: absent
-  when: remove_group
-
 - name: "Groups: a system group must be added"
+  when: item.system | default(false)
   block:
     - name: "Groups(system): checks on GID validity"
       ansible.builtin.assert:
@@ -28,9 +17,9 @@
         gid: "{{ item.gid | default(omit) }}"
         system: true
         state: present
-  when: (not remove_group) and system_group
 
 - name: "Groups: a regular group must be added"
+  when: not item.system | default(false)
   block:
     - name: "Groups(regular): checks on GID validity"
       ansible.builtin.assert:
@@ -45,4 +34,3 @@
         name: "{{ item.name }}"
         gid: "{{ item.gid | default(omit) }}"
         state: present
-  when: (not remove_group) and (not system_group)

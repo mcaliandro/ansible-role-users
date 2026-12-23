@@ -1,0 +1,64 @@
+---
+argument_specs:
+  main:
+    short_description: Manage Linux users and groups, sudoers, and authorized SSH keys.
+    options:
+      users_groups:
+        description: Groups to add or remove.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name: { type: str, required: true }
+          gid: { type: int }
+          system: { type: bool, default: false }
+          state: { type: str, choices: [present, absent], default: present }
+
+      users_users:
+        description: Users to add or remove.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name: { type: str, required: true }
+          gecos: { type: str }
+          group: { type: str }
+          groups: { type: list, elements: str }
+          shell: { type: str }
+          uid: { type: int }
+          system: { type: bool, default: false }
+          state: { type: str, choices: [present, absent], default: present }
+          remove_home: { type: bool, default: false }
+          password: { type: str, no_log: true }
+          update_password: { type: str, choices: [always, on_create], default: always }
+          password_lock: { type: bool }
+
+      users_authorized_keys:
+        description: Complete list of the SSH keys of each user.
+        type: list
+        elements: dict
+        default: []
+        options:
+          user: { type: str, required: true }
+          ssh_keys: { type: list, elements: str, required: true }
+
+      users_sudoers_rules:
+        description: Sudoers rules to add or remove.
+        type: list
+        elements: dict
+        default: []
+        mutually_exclusive:
+          - [user, group]
+        required_if:
+          - [state, present, [user, group], true]
+        options:
+          file: { type: str, required: true }
+          state: { type: str, choices: [present, absent], default: present }
+          user: { type: str }
+          group: { type: str }
+          defaults: { type: list, elements: str }
+          host: { type: str, default: ALL }
+          runas: { type: str, default: ALL }
+          commands: { type: list, elements: str, default: [ALL] }
+          noexec: { type: bool, default: false }
+          nopassword: { type: bool, default: false }

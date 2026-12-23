@@ -71,15 +71,6 @@
     label: "{{ item.file }}"
   when: item.state | default('present') != 'absent'
 
-- name: "Sudoers: check that a rule has either 'user' or 'group'"
-  ansible.builtin.assert:
-    that: (item.user is defined) != (item.group is defined)
-    fail_msg: "Error: the sudoers rule '{{ item.file }}' must have exactly one of 'user' and 'group'."
-  loop: "{{ users_sudoers_rules }}"
-  loop_control:
-    label: "{{ item.file }}"
-  when: item.state | default('present') != 'absent'
-
 - name: "Sudoers: check that 'commands' is a list"
   ansible.builtin.assert:
     that:
@@ -107,6 +98,17 @@
   when:
     - item.state | default('present') != 'absent'
     - item.defaults is defined
+
+- name: "Sudoers: read the visudo file"
+  ansible.builtin.stat:
+    path: /usr/sbin/visudo
+  register: __users_visudo
+
+- name: "Sudoers: check that sudo is installed"
+  ansible.builtin.assert:
+    that: __users_visudo.stat.exists
+    fail_msg: "Error: the sudoers rules need 'sudo', which is not installed on the host. Install it before running this role."
+  when: "'present' in (users_sudoers_rules | map(attribute='state', default='present') | list)"
 
 - name: "Users: read the existing users"
   ansible.builtin.getent:

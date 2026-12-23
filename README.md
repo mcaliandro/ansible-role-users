@@ -7,6 +7,9 @@ This role allows you to manage Linux users and groups, sudoers, and authorized S
 Requirements
 ------------
 
+- `ansible-core` 2.20 or later;
+- `sudo` installed on the host, only to add sudoers rules: the role does not install it, and stops before changing anything if it is missing.
+
 From collection [ansible.posix](https://docs.ansible.com/projects/ansible/latest/collections/ansible/posix/index.html), version 2.2.2:
 - [authorized_key](https://docs.ansible.com/projects/ansible/latest/collections/ansible/posix/authorized_key_module.html) module to manage SSH authorized keys.
 
@@ -17,7 +20,9 @@ From collection [community.general](https://docs.ansible.com/projects/ansible/la
 Role Variables
 --------------
 
-A description of the settable variables for this role (see `defaults/main.yml` and `vars/main.yml`).
+A description of the settable variables for this role (see `defaults/main.yml`).
+
+The role checks its variables before changing anything on the host, and stops if a mandatory field is missing, a field is unknown (for example, misspelled) or a value is not allowed.
 
 ### Manage groups
 Use the list `users_groups` to specify the groups to be added or removed from the host using `ansible.builtin.group` module.
@@ -116,7 +121,7 @@ users_sudoers_rules:
 The role checks the filenames and the fields before changing anything on the host, while the syntax of each file is checked with `visudo` when it is installed.
 
 - `file` (mandatory): filename associated to the sudoers rule, without `/`; each file can be listed only once;
-- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) the rule; to remove it, only `file` is needed and the other fields are ignored;
+- `state` (optional): whether to add (`state=present`, default) or remove (`state=absent`) the rule; to remove it, only `file` is needed and the other fields are ignored, but they must be valid;
 - `user` (mandatory, but not in conjunction with `group`): the user the sudoers rule is applied to;
 - `group` (mandatory, but not in conjuction with `user`): the group the sudoers rule is applied to;
 - `defaults` (optional): list of `Defaults` directives to include in the rule, each written as it is; by default, the list is empty;

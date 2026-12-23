@@ -377,13 +377,34 @@
           ansible.builtin.assert:
             that: ansible_failed_result.results[0].msg is search("primary group of user.*molecule-svc-shared")
 
+    - name: Check that input with a wrong shape is refused
+      ansible.builtin.include_tasks: tasks/spec_refused.yml
+      loop:
+        - users: [{ name: molecule-spec-refused-user, state: abssent }]
+          error: "value of state must be one of: present, absent, got: abssent"
+        - users: [{ name: molecule-spec-refused-user, pasword: "x" }]
+          error: users_users.pasword
+        - users: [{ name: molecule-spec-refused-user, update_password: allways }]
+          error: "value of update_password must be one of: always, on_create, got: allways"
+        - users: [{ shell: /bin/sh }]
+          error: "missing required arguments: name found in users_users"
+        - groups: [{ name: molecule-spec-refused-group, gid: abc }]
+          error: "argument 'gid' is of type str"
+        - authorized_keys: [{ user: alice }]
+          error: "missing required arguments: ssh_keys found in users_authorized_keys"
+        - rules: [{ file: 99-molecule-refused }]
+          error: "any of the following are missing: user, group found in users_sudoers_rules"
+        - rules: [{ file: 99-molecule-refused, user: alice, group: molecule-admins }]
+          error: "parameters are mutually exclusive: user|group found in users_sudoers_rules"
+        - rules: [{ file: 10-molecule-group, user: alice, group: molecule-admins, state: absent }]
+          error: "parameters are mutually exclusive: user|group found in users_sudoers_rules"
+      loop_control:
+        loop_var: refused
+        label: "{{ refused.error }}"
+
     - name: Check that wrong sudoers input is refused
       ansible.builtin.include_tasks: tasks/sudoers_refused.yml
       loop:
-        - rules: [{ file: 99-molecule-refused }]
-          error: must have exactly one of 'user' and 'group'
-        - rules: [{ file: 99-molecule-refused, user: alice, group: molecule-admins }]
-          error: must have exactly one of 'user' and 'group'
         - rules: [{ file: 99-molecule-refused, user: alice, commands: ALL }]
           error: "'commands' of the sudoers rule '99-molecule-refused' must be a list"
         - rules: [{ file: 99-molecule-refused, user: alice, defaults: "!use_pty" }]
@@ -526,6 +547,9 @@
         that:
           - "'molecule-missing' not in ansible_facts.getent_group"
           - "'molecule-sudoers-refused' not in ansible_facts.getent_group"
+          - "'molecule-spec-refused' not in ansible_facts.getent_group"
+          - "'molecule-spec-refused-group' not in ansible_facts.getent_group"
+          - "'molecule-spec-refused-user' not in ansible_facts.getent_passwd"
           - "'molecule-keys-refused' not in ansible_facts.getent_group"
           - "'molecule-over-max' not in ansible_facts.getent_group"
           - "'molecule-over-max-group' not in ansible_facts.getent_group"

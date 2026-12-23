@@ -1,0 +1,20 @@
+---
+- name: Check that keys for a wrong user are refused
+  block:
+    - name: Apply the role with keys for a wrong user
+      ansible.builtin.include_role:
+        name: mcaliandro.users
+      vars:
+        users_groups:
+          - { name: molecule-keys-refused }
+        users_users: "{{ refused.users | default([]) }}"
+        users_authorized_keys:
+          - { user: "{{ refused.user }}", ssh_keys: "{{ alice_keys }}" }
+
+    - name: Fail when the role accepts the user
+      ansible.builtin.fail:
+        msg: The role accepted keys for a wrong user
+  rescue:
+    - name: The reason is explained in the error
+      ansible.builtin.assert:
+        that: refused.error in ansible_failed_result.results[0].msg

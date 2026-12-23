@@ -65,7 +65,7 @@ For a regular user, the role creates automatically the home directory, while the
 
 **NOTE**: Applying a new `password` to a locked user also unlocks it, unless `password_lock=true` is set. To unlock a user without replacing the password chosen on the host, set also `update_password=on_create`.
 
-For a system user, no home directory is created, while the password is locked by default.
+For a system user, no home directory is created and SSH keys are not allowed, while the password is locked by default.
 
 ### Manage SSH authorized keys
 Use the list `users_authorized_keys` to specify the list of SSH authorized keys for each user.
@@ -77,6 +77,17 @@ users_authorized_keys:
   - user: alice
     ssh_keys: ["ALICE's_SSH_KEY"]
 ```
+
+- `user` (mandatory): the user the keys belong to, already on the host or listed in `users_users`;
+- `ssh_keys` (mandatory): the complete list of the user's keys, each with its options, if any. Any other key in the user's `authorized_keys` file is deleted, and `ssh_keys: []` deletes them all.
+
+The keys of the users not listed in `users_authorized_keys` are left unchanged.
+
+**WARNING**: The keys added by other tools (for example `cloud-init`) or by the user are deleted too. If you list the user that Ansible connects with, include the key it uses, or you will be locked out of the host.
+
+SSH keys are allowed only for regular users with their home directory under `/home`. So, the role stops before changing anything on the host if the user is a system user, has the home directory elsewhere (like `root`), is marked `state=absent`, or does not exist and is not listed in `users_users`.
+
+In check mode, the keys of the users that do not exist yet are skipped.
 
 ### Manage sudoers
 Use the list `users_sudoers_rules` to add or remove sudoers rules using `community.general.sudoers` module.

@@ -58,8 +58,11 @@ List of common fields for both regular and system users:
 - `remove_home` (optional but allowed only if `state=absent`): delete the user along with its home directory and mail spool; by default, they are kept. The role stops if the user is logged in or has running processes.
 
 For a regular user, the role creates automatically the home directory, while these additional fields should be specified:
-- `password` (optional): the encrypted hash of the user's password; if not set, the role disable/locks the password (same effect of `password_lock=true`);
-- `password_lock` (optional): whether to lock the user's password (`password_lock=true`) or not (`password_lock=false`, default).
+- `password` (optional): the encrypted hash of the user's password; if not set, the password of an existing user is left unchanged, while a new user has no usable password;
+- `update_password` (optional): when to apply `password`: at every run (`update_password=always`, default), so a password changed on the host is reset, or only when the user is created (`update_password=on_create`), so later changes of `password` are ignored for that user;
+- `password_lock` (optional): whether to lock the user's password (`password_lock=true`) or to unlock it (`password_lock=false`, allowed only if `password` is set); if not set, the lock is left unchanged.
+
+**NOTE**: Applying a new `password` to a locked user also unlocks it, unless `password_lock=true` is set. To unlock a user without replacing the password chosen on the host, set also `update_password=on_create`.
 
 For a system user, no home directory is created, while the password is locked by default.
 

@@ -6,6 +6,7 @@
 
   vars:
     password_hash: "$6$moleculetest$x1R0Z1n1ZljLDcN9MuXA.j5dJl9h5paL7.ag3IM6sZ9CNfm/DfT9jROSpI3n6/c.E8OYO038t28Ww1JVarzsp1"
+    own_password_hash: "$6$moleculeown$Ze1AyA3RuZTTnwDWpNrbyEsxdKzmsze0MWx1YWmlj36kDc3j5D.6SBNJsHL/NXWi2.ecs4.2g5foTbSDGTGZh0"
     alice_keys:
       - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKlpl4/skNbLulbaFSzoFdgFiGn8aMXZrcAflAOnlWyk alice1@molecule
       - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKMbvu9nGQjhFT9+iToV8FM4zI4/69hD2x939k5/wZc1 alice2@molecule
@@ -99,6 +100,25 @@
           - ansible_facts.getent_shadow.bob[0] is match('!')
           - ansible_facts.getent_shadow.carol[0] == '!' ~ password_hash
           - ansible_facts.getent_shadow['molecule-svc'][0] is match('!')
+
+    - name: The password and the lock of an existing user are kept when not set
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_shadow['molecule-pw-kept'][0] == own_password_hash
+          - ansible_facts.getent_shadow['molecule-pw-locked'][0] == '!' ~ own_password_hash
+
+    - name: The password is applied at every run by default, and only to new users with on_create
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_shadow['molecule-pw-reset'][0] == password_hash
+          - ansible_facts.getent_shadow['molecule-pw-once'][0] == own_password_hash
+          - ansible_facts.getent_shadow.frank[0] == password_hash
+
+    - name: Users are unlocked on request, and keep their own password with on_create
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_shadow['molecule-pw-unlocked'][0] == password_hash
+          - ansible_facts.getent_shadow['molecule-pw-once-unlocked'][0] == own_password_hash
 
     - name: The users marked absent and their private groups are removed, even with other members
       ansible.builtin.assert:
@@ -271,6 +291,23 @@
         - name: The other user is named in the error
           ansible.builtin.assert:
             that: "ansible_failed_result.msg is search('primary group of other users: molecule-tenant')"
+
+    - name: Check that unlocking a user without a password is refused
+      block:
+        - name: Apply the role with a user to unlock without a password
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_users:
+              - { name: molecule-pw-locked, password_lock: false }
+
+        - name: Fail when the role accepts the user
+          ansible.builtin.fail:
+            msg: The role accepted a user to unlock without a password
+      rescue:
+        - name: The missing password is explained in the error
+          ansible.builtin.assert:
+            that: ansible_failed_result.results[0].msg is search("Set 'password' for the user 'molecule-pw-locked'")
 
     - name: Read groups and users again
       ansible.builtin.getent:

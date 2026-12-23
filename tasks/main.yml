@@ -1,5 +1,9 @@
 ---
 
+- name: Include tasks to check the sudoers input
+  ansible.builtin.include_tasks: sudoers_check.yml
+  when: users_sudoers_rules | length > 0 or users_sudoers_dropin_files | length > 0
+
 - name: Include tasks to add groups
   ansible.builtin.include_tasks: groups.yml
   loop: "{{ users_groups }}"

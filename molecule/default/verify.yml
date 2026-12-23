@@ -186,6 +186,7 @@
         - 10-molecule-group
         - 11-molecule-user
         - 12-molecule-defaults
+        - 13-molecule-commas
         - 90-molecule-string
         - 91-molecule-dict
       register: sudoers_stat
@@ -217,13 +218,19 @@
           - ["%molecule-admins ALL=(ALL) /usr/bin/systemctl, /usr/bin/journalctl"]
           - ["Defaults:alice !use_pty", "alice ALL=(root)NOEXEC:NOPASSWD: /usr/bin/id"]
           - ["bob ALL=(ALL) ALL"]
+          - ["Defaults:alice !use_pty,timestamp_timeout=5", 'alice ALL=(ALL)NOPASSWD: /usr/bin/echo a\,b']
           - ["alice ALL=(root) NOPASSWD: /usr/bin/whoami"]
           - ["carol ALL=(root) /usr/bin/whoami"]
 
     - name: Read the sudoers files marked absent
       ansible.builtin.stat:
         path: "/etc/sudoers.d/{{ item }}"
-      loop: [95-molecule-remove, 96-molecule-rule, 97-molecule-rule-ignored]
+      loop:
+        - 95-molecule-remove
+        - 96-molecule-rule
+        - 97-molecule-rule-ignored
+        - 98-molecule.rule
+        - 98-molecule-dropin~
       register: sudoers_removed
 
     - name: The sudoers rules and drop-in marked absent are removed
@@ -235,13 +242,13 @@
 
     - name: Run the commands that Alice may run without a password
       ansible.builtin.command: runuser --user alice -- sudo --non-interactive {{ item }}
-      loop: [/usr/bin/id -u, /usr/bin/whoami]
+      loop: [/usr/bin/id -u, "/usr/bin/echo a,b", /usr/bin/whoami]
       changed_when: false
       register: sudo_allowed
 
-    - name: The rule and the drop-in are effective
+    - name: The rules and the drop-in are effective
       ansible.builtin.assert:
-        that: sudo_allowed.results | map(attribute='stdout') | list == ['0', 'root']
+        that: sudo_allowed.results | map(attribute='stdout') | list == ['0', 'a,b', 'root']
 
     - name: Run a command that Alice may not run without a password
       ansible.builtin.command: runuser --user alice -- sudo --non-interactive /usr/bin/true
@@ -334,6 +341,41 @@
           ansible.builtin.assert:
             that: ansible_failed_result.results[0].msg is search("primary group of user.*molecule-svc-shared")
 
+    - name: Check that wrong sudoers input is refused
+      ansible.builtin.include_tasks: tasks/sudoers_refused.yml
+      loop:
+        - rules: [{ file: 99-molecule-refused }]
+          error: must have exactly one of 'user' and 'group'
+        - rules: [{ file: 99-molecule-refused, user: alice, group: molecule-admins }]
+          error: must have exactly one of 'user' and 'group'
+        - rules: [{ file: 99-molecule-refused, user: alice, commands: ALL }]
+          error: "'commands' of the sudoers rule '99-molecule-refused' must be a list"
+        - rules: [{ file: 99-molecule-refused, user: alice, defaults: "!use_pty" }]
+          error: "'defaults' of the sudoers rule '99-molecule-refused' must be a list"
+        - rules: [{ file: 99-molecule.refused, user: alice }]
+          error: sudo ignores the file '99-molecule.refused'
+        - rules: [{ file: 99-molecule-refused~, user: alice }]
+          error: sudo ignores the file '99-molecule-refused~'
+        - rules: [{ file: ../99-molecule-refused, state: absent }]
+          error: must be a filename, without '/'
+        - dropins: [files/99-molecule.refused]
+          error: sudo ignores the file '99-molecule.refused'
+        - dropins: [{ file: 99-molecule-refused~ }]
+          error: sudo ignores the file '99-molecule-refused~'
+      loop_control:
+        loop_var: refused
+        label: "{{ refused.rules | default(refused.dropins) }}"
+
+    - name: Look for refused sudoers files
+      ansible.builtin.find:
+        paths: /etc/sudoers.d
+        patterns: "99-molecule*"
+      register: sudoers_refused
+
+    - name: The refused sudoers files were not installed
+      ansible.builtin.assert:
+        that: sudoers_refused.matched == 0
+
     - name: Read groups and users again
       ansible.builtin.getent:
         database: "{{ item }}"
@@ -353,5 +395,6 @@
       ansible.builtin.assert:
         that:
           - "'molecule-missing' not in ansible_facts.getent_group"
+          - "'molecule-sudoers-refused' not in ansible_facts.getent_group"
           - "'molecule-typo' not in ansible_facts.getent_passwd"
           - "'molecule-name-taken' not in ansible_facts.getent_passwd"

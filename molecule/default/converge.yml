@@ -94,7 +94,7 @@
         nopassword: true
       - { file: 14-molecule-runas, user: alice, runas: root, commands: [/usr/bin/whoami], nopassword: true }
       - { file: 96-molecule-rule, state: absent }
-      - { file: 97-molecule-rule-ignored, group: molecule-admins, user: alice, state: absent }
+      - { file: 97-molecule-rule-ignored, group: molecule-admins, nopassword: true, state: absent }
       - { file: 98-molecule.rule, state: absent }
       - { file: 98-molecule-rule~, state: absent }
 

@@ -1,0 +1,19 @@
+---
+- name: Check that input with a wrong shape is refused
+  block:
+    - name: Apply the role with input with a wrong shape
+      ansible.builtin.include_role:
+        name: mcaliandro.users
+      vars:
+        users_groups: "{{ [{'name': 'molecule-spec-refused'}] + refused.groups | default([]) }}"
+        users_users: "{{ refused.users | default([]) }}"
+        users_authorized_keys: "{{ refused.authorized_keys | default([]) }}"
+        users_sudoers_rules: "{{ refused.rules | default([]) }}"
+
+    - name: Fail when the role accepts the input
+      ansible.builtin.fail:
+        msg: The role accepted input with a wrong shape
+  rescue:
+    - name: The wrong shape is explained in the error
+      ansible.builtin.assert:
+        that: refused.error in ansible_failed_result.msg

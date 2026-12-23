@@ -110,6 +110,12 @@
           - ansible_facts.getent_shadow.carol[0] == '!' ~ password_hash
           - ansible_facts.getent_shadow['molecule-svc'][0] is match('!')
 
+    - name: The highest UID is accepted, and the private group has the same GID
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd['molecule-max-id'][1:3] == ['59999', '59999']
+          - ansible_facts.getent_group['molecule-max-id'][1] == "59999"
+
     - name: The password and the lock of an existing user are kept when not set
       ansible.builtin.assert:
         that:
@@ -423,6 +429,40 @@
         users_authorized_keys:
           - { user: molecule-check-mode, ssh_keys: "{{ alice_keys }}" }
 
+    - name: Check that a group with GID 60000 is refused
+      block:
+        - name: Apply the role with a GID out of range
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_groups:
+              - { name: molecule-over-max, gid: 60000 }
+
+        - name: Fail when the role accepts the GID
+          ansible.builtin.fail:
+            msg: The role accepted a GID out of range
+      rescue:
+        - name: The GID range is explained in the error
+          ansible.builtin.assert:
+            that: "'GID for a regular group is not within the range [1000, 59999]' in ansible_failed_result.msg"
+
+    - name: Check that a user with UID 60000 is refused
+      block:
+        - name: Apply the role with a UID out of range
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_users:
+              - { name: molecule-over-max, uid: 60000 }
+
+        - name: Fail when the role accepts the UID
+          ansible.builtin.fail:
+            msg: The role accepted a UID out of range
+      rescue:
+        - name: The UID range is explained in the error
+          ansible.builtin.assert:
+            that: "'UID for a regular user is not within the range [1000, 59999]' in ansible_failed_result.msg"
+
     - name: Read groups and users again
       ansible.builtin.getent:
         database: "{{ item }}"
@@ -444,6 +484,8 @@
           - "'molecule-missing' not in ansible_facts.getent_group"
           - "'molecule-sudoers-refused' not in ansible_facts.getent_group"
           - "'molecule-keys-refused' not in ansible_facts.getent_group"
+          - "'molecule-over-max' not in ansible_facts.getent_group"
+          - "'molecule-over-max' not in ansible_facts.getent_passwd"
           - "'molecule-new-svc' not in ansible_facts.getent_passwd"
           - "'molecule-check-mode' not in ansible_facts.getent_passwd"
           - "'molecule-keys-unlisted' in ansible_facts.getent_passwd"

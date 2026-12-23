@@ -75,8 +75,8 @@
       ansible.builtin.assert:
         that:
           - item.uid | int >= 1000
-          - item.uid | int <= 65533
-        fail_msg: "Error: UID for a regular user is not within the range [1000, 65533]"
+          - item.uid | int <= 59999
+        fail_msg: "Error: UID for a regular user is not within the range [1000, 59999]"
       when: item.uid is defined
 
     - name: "Users(regular): create new regular user"

@@ -25,8 +25,8 @@
       ansible.builtin.assert:
         that:
           - item.gid | int >= 1000
-          - item.gid | int <= 65533
-        fail_msg: "Error: GID for a regular group is not within the range [1000, 65533]"
+          - item.gid | int <= 59999
+        fail_msg: "Error: GID for a regular group is not within the range [1000, 59999]"
       when: item.gid is defined
 
     - name: "Groups(regular): create new group"

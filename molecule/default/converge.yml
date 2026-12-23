@@ -92,16 +92,11 @@
         commands: ['/usr/bin/echo a\,b']
         defaults: ["!use_pty,timestamp_timeout=5"]
         nopassword: true
+      - { file: 14-molecule-runas, user: alice, runas: root, commands: [/usr/bin/whoami], nopassword: true }
       - { file: 96-molecule-rule, state: absent }
       - { file: 97-molecule-rule-ignored, group: molecule-admins, user: alice, state: absent }
       - { file: 98-molecule.rule, state: absent }
-
-    users_sudoers_dropin_files:
-      - 90-molecule-string
-      - file: 91-molecule-dict
-      - file: 95-molecule-remove
-        state: absent
-      - { file: 98-molecule-dropin~, state: absent }
+      - { file: 98-molecule-rule~, state: absent }
 
   roles:
     - role: mcaliandro.users

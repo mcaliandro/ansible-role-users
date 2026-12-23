@@ -32,9 +32,6 @@
 - name: Include the sudoers rules tasks
   ansible.builtin.include_tasks: sudoers_rules.yml
 
-- name: Include the sudoers drop-in tasks
-  ansible.builtin.include_tasks: sudoers_dropin.yml
-
 - name: Include the authorized keys tasks
   ansible.builtin.include_tasks: authorized_keys.yml
   when: users_authorized_keys | length > 0

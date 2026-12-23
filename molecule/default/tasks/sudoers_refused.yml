@@ -7,8 +7,7 @@
       vars:
         users_groups:
           - { name: molecule-sudoers-refused }
-        users_sudoers_rules: "{{ refused.rules | default([]) }}"
-        users_sudoers_dropin_files: "{{ refused.dropins | default([]) }}"
+        users_sudoers_rules: "{{ refused.rules }}"
 
     - name: Fail when the role accepts the input
       ansible.builtin.fail:

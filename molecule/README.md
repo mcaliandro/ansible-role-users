@@ -30,7 +30,7 @@ Test machines, one per supported release (Debian 12, Debian 13, Ubuntu 24.04, Ub
 
 | Scenario | Tests | Extra hardware |
 |---|---|---|
-| `default` | regular and system groups and users, passwords, SSH authorized keys, sudoers rules and drop-ins, removal of users, groups and drop-ins | none |
+| `default` | regular and system groups and users, passwords, SSH authorized keys, sudoers rules, removal of users, groups and sudoers files | none |
 
 It runs on all four supported releases.
 

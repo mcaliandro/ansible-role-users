@@ -1,39 +1,30 @@
 ---
 
-# Specify the list of groups to be added or removed from the host.
-# To add a system group, you must specify the field `system=true`.
-# To remove a group, specify the field `state=absent`.
-# For example:
-#   users_groups:
-#     - { name: sysadmins, gid: 2000 }
-#     - { name: developers, state: absent }
+# Groups to add or remove.
+# Example:
+#   - { name: sysadmin, gid: 2000 }
+#   - { name: developer, state: absent }
 users_groups: []
 
-# Specify the list of users to be added or removed from the host.
-# To add a system user, you must specify the field `system=true`.
-# To remove a user, specify the field `state=absent` and the optional field
-# `remove_home=true` to remove also its home directory.
-# For example:
-#   users_users:
-#     - { name: alice, groups: [sysadmins], password: "SHA256-PASSWORD" }
-#     - { name: bob, state: absent }
+# Users to add or remove.
+# Example:
+#   - { name: alice, groups: [sysadmin], password: "HASHED_PASSWORD" }
+#   - { name: bob, state: absent }
 users_users: []
 
-# For each user, specify the complete list of authorized SSH keys: any other key
-# of the user is deleted.
-# For example:
-#   users_authorized_keys:
-#     - { user: alice, ssh_keys: ["ALICE's_SSH_KEY"] }
+# SSH keys of each user: the complete list, any other key is deleted.
+# Example:
+#   - { user: alice, ssh_keys: ["ssh-ed25519 AAAA... alice@laptop"] }
 users_authorized_keys: []
 
-# Setup sudoers rules to be managed using 'community.general.sudoers' module.
-# NOTE: Each rule must have exactly one of the 'group' and 'user' fields.
-# For example:
-#   users_sudoers_rules:
-#     - file: sysadmins-group
-#       group: sysadmins
-#       commands: ['/usr/bin/systemctl']
+# Sudoers rules to add or remove, each for a user or a group.
+# Example:
+#   - { file: 10-sysadmin, group: sysadmin, commands: [/usr/bin/systemctl] }
+#   - { file: 20-developer, state: absent }
 users_sudoers_rules: []
 
-# Specify the list of custom sudoers dropin files to be uploaded to the host.
+# Sudoers drop-in files to upload or remove.
+# Example:
+#   - files/99-example
+#   - { file: 20-developer, state: absent }
 users_sudoers_dropin_files: []

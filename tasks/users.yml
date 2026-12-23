@@ -1,12 +1,7 @@
 ---
 
-- name: "Users: setup flags"
-  ansible.builtin.set_fact:
-    remove_user: "{{ (item.state is defined and item.state == 'absent') }}"
-    system_user: "{{ item.system | default(false) }}"
-
-- name: "Users: a user is planned to be removed"
-  when: remove_user
+- name: "Users: remove the user and their private group"
+  when: item.state | default('present') == 'absent'
   vars:
     __users_accounts: "{{ __users_current_passwd.ansible_facts.getent_passwd }}"
     __users_own_gid: "{{ (__users_current_group.ansible_facts.getent_group[item.name] | default([none, none]))[1] }}"
@@ -33,7 +28,7 @@
           Change their primary group before removing the user '{{ item.name }}'.
       when: __users_owns_group
 
-    - name: "Users: remove user"
+    - name: "Users: remove the user"
       ansible.builtin.user:
         name: "{{ item.name }}"
         remove: "{{ item.remove_home | default(false) }}"
@@ -45,51 +40,35 @@
         state: absent
       when: __users_owns_group
 
-- name: "Users: a system user is planned to be created"
-  block:
-    - name: "Users(system): checks on UID validity"
-      ansible.builtin.assert:
-        that:
-          - item.uid | int >= 1
-          - item.uid | int <= 999
-        fail_msg: "Error: UID for a system user is not within the range [1, 999]"
-      when: item.uid is defined
+- name: "Users: add the system user"
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.gecos | default(omit) }}"
+    create_home: false
+    password_lock: true
+    group: "{{ item.group | default(omit) }}"
+    groups: "{{ item.groups | default(omit) }}"
+    shell: "{{ item.shell | default(__users_system_user_default_shell) }}"
+    uid: "{{ item.uid | default(omit) }}"
+    system: true
+    state: present
+  when:
+    - item.state | default('present') != 'absent'
+    - item.system | default(false)
 
-    - name: "Users(system): create new user"
-      ansible.builtin.user:
-        name: "{{ item.name }}"
-        comment: "{{ item.gecos | default(omit) }}"
-        create_home: false
-        password_lock: true
-        group: "{{ item.group | default(omit) }}"
-        groups: "{{ item.groups | default(omit) }}"
-        shell: "{{ item.shell | default(users_system_user_default_shell) }}"
-        uid: "{{ item.uid | default(omit) }}"
-        system: true
-        state: present
-  when: (not remove_user) and system_user
-
-- name: "Users: a regular user is planned to be created"
-  block:
-    - name: "Users(regular): checks on UID validity"
-      ansible.builtin.assert:
-        that:
-          - item.uid | int >= 1000
-          - item.uid | int <= 59999
-        fail_msg: "Error: UID for a regular user is not within the range [1000, 59999]"
-      when: item.uid is defined
-
-    - name: "Users(regular): create new regular user"
-      ansible.builtin.user:
-        name: "{{ item.name }}"
-        comment: "{{ item.gecos | default(omit) }}"
-        create_home: true
-        password: "{{ item.password | default(omit) }}"
-        update_password: "{{ item.update_password | default(omit) }}"
-        password_lock: "{{ item.password_lock | default(omit) }}"
-        group: "{{ item.group | default(omit) }}"
-        groups: "{{ item.groups | default(omit) }}"
-        shell: "{{ item.shell | default(users_regular_user_default_shell) }}"
-        uid: "{{ item.uid | default(omit) }}"
-        state: present
-  when: (not remove_user) and (not system_user)
+- name: "Users: add the regular user"
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.gecos | default(omit) }}"
+    create_home: true
+    password: "{{ item.password | default(omit) }}"
+    update_password: "{{ item.update_password | default(omit) }}"
+    password_lock: "{{ item.password_lock | default(omit) }}"
+    group: "{{ item.group | default(omit) }}"
+    groups: "{{ item.groups | default(omit) }}"
+    shell: "{{ item.shell | default(__users_regular_user_default_shell) }}"
+    uid: "{{ item.uid | default(omit) }}"
+    state: present
+  when:
+    - item.state | default('present') != 'absent'
+    - not item.system | default(false)

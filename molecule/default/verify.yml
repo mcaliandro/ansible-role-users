@@ -310,6 +310,25 @@
           ansible.builtin.assert:
             that: ansible_failed_result.results[0].msg is search("a group named 'molecule-name-taken' already exists")
 
+    - name: Check that a new user with the name of a new group is refused
+      block:
+        - name: Apply the role with a new user and a new group with the same name
+          ansible.builtin.include_role:
+            name: mcaliandro.users
+          vars:
+            users_groups:
+              - { name: molecule-same-name }
+            users_users:
+              - { name: molecule-same-name }
+
+        - name: Fail when the role accepts the new user and group
+          ansible.builtin.fail:
+            msg: The role accepted a new user with the name of a new group
+      rescue:
+        - name: The new group is named in the error
+          ansible.builtin.assert:
+            that: ansible_failed_result.results[0].msg is search("a group named 'molecule-same-name' .* is listed in 'users_groups'")
+
     - name: Check that a user is not removed when another user has their private group
       block:
         - name: Apply the role with a user whose private group is used by another user
@@ -444,7 +463,7 @@
       rescue:
         - name: The GID range is explained in the error
           ansible.builtin.assert:
-            that: "'GID for a regular group is not within the range [1000, 59999]' in ansible_failed_result.msg"
+            that: ansible_failed_result.results[0].msg is search("GID of the group 'molecule-over-max' must be between 1000 and 59999")
 
     - name: Check that a user with UID 60000 is refused
       block:
@@ -452,6 +471,8 @@
           ansible.builtin.include_role:
             name: mcaliandro.users
           vars:
+            users_groups:
+              - { name: molecule-over-max-group }
             users_users:
               - { name: molecule-over-max, uid: 60000 }
 
@@ -461,7 +482,7 @@
       rescue:
         - name: The UID range is explained in the error
           ansible.builtin.assert:
-            that: "'UID for a regular user is not within the range [1000, 59999]' in ansible_failed_result.msg"
+            that: ansible_failed_result.results[0].msg is search("UID of the user 'molecule-over-max' must be between 1000 and 59999")
 
     - name: Read groups and users again
       ansible.builtin.getent:
@@ -485,9 +506,12 @@
           - "'molecule-sudoers-refused' not in ansible_facts.getent_group"
           - "'molecule-keys-refused' not in ansible_facts.getent_group"
           - "'molecule-over-max' not in ansible_facts.getent_group"
+          - "'molecule-over-max-group' not in ansible_facts.getent_group"
           - "'molecule-over-max' not in ansible_facts.getent_passwd"
           - "'molecule-new-svc' not in ansible_facts.getent_passwd"
           - "'molecule-check-mode' not in ansible_facts.getent_passwd"
           - "'molecule-keys-unlisted' in ansible_facts.getent_passwd"
           - "'molecule-typo' not in ansible_facts.getent_passwd"
           - "'molecule-name-taken' not in ansible_facts.getent_passwd"
+          - "'molecule-same-name' not in ansible_facts.getent_group"
+          - "'molecule-same-name' not in ansible_facts.getent_passwd"

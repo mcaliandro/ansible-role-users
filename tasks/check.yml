@@ -1,0 +1,178 @@
+---
+
+- name: "Groups: check the GID"
+  ansible.builtin.assert:
+    that:
+      - item.gid | int >= __users_range[0]
+      - item.gid | int <= __users_range[1]
+    fail_msg: >-
+      Error: the GID of the group '{{ item.name }}' must be
+      between {{ __users_range[0] }} and {{ __users_range[1] }}.
+  vars:
+    __users_range: "{{ [1, 999] if item.system | default(false) else [1000, 59999] }}"
+  loop: "{{ users_groups }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') != 'absent'
+    - item.gid is defined
+
+- name: "Users: check the UID"
+  ansible.builtin.assert:
+    that:
+      - item.uid | int >= __users_range[0]
+      - item.uid | int <= __users_range[1]
+    fail_msg: >-
+      Error: the UID of the user '{{ item.name }}' must be
+      between {{ __users_range[0] }} and {{ __users_range[1] }}.
+  vars:
+    __users_range: "{{ [1, 999] if item.system | default(false) else [1000, 59999] }}"
+  loop: "{{ users_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') != 'absent'
+    - item.uid is defined
+
+- name: "Users: check that a user to unlock has a password"
+  ansible.builtin.assert:
+    that: item.password is defined
+    fail_msg: "Error: 'password_lock: false' needs a password. Set 'password' for the user '{{ item.name }}', or remove 'password_lock'."
+  loop: "{{ users_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') != 'absent'
+    - not item.system | default(false)
+    - not item.password_lock | default(true)
+
+- name: "Sudoers: check that a rule file is a plain filename"
+  ansible.builtin.assert:
+    that: item.file is not search('/')
+    fail_msg: "Error: the sudoers rule file '{{ item.file }}' must be a filename, without '/'."
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+
+- name: "Sudoers: check that sudo does not ignore the filename of a rule"
+  ansible.builtin.assert:
+    that: item.file is not search('[.]|~$')
+    fail_msg: "Error: sudo ignores the file '{{ item.file }}', because its name contains '.' or ends in '~'."
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when: item.state | default('present') != 'absent'
+
+- name: "Sudoers: check that sudo does not ignore the filename of a drop-in file"
+  ansible.builtin.assert:
+    that: item.file | default(item) | basename is not search('[.]|~$')
+    fail_msg: >-
+      Error: sudo ignores the file '{{ item.file | default(item) | basename }}',
+      because its name contains '.' or ends in '~'.
+  loop: "{{ users_sudoers_dropin_files }}"
+  loop_control:
+    label: "{{ item.file | default(item) }}"
+  when: item.state | default('present') != 'absent'
+
+- name: "Sudoers: check that a rule has either 'user' or 'group'"
+  ansible.builtin.assert:
+    that: (item.user is defined) != (item.group is defined)
+    fail_msg: "Error: the sudoers rule '{{ item.file }}' must have exactly one of 'user' and 'group'."
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when: item.state | default('present') != 'absent'
+
+- name: "Sudoers: check that 'commands' is a list"
+  ansible.builtin.assert:
+    that:
+      - item.commands is sequence
+      - item.commands is not string
+      - item.commands is not mapping
+    fail_msg: "Error: 'commands' of the sudoers rule '{{ item.file }}' must be a list, for example 'commands: [ALL]'."
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when:
+    - item.state | default('present') != 'absent'
+    - item.commands is defined
+
+- name: "Sudoers: check that 'defaults' is a list"
+  ansible.builtin.assert:
+    that:
+      - item.defaults is sequence
+      - item.defaults is not string
+      - item.defaults is not mapping
+    fail_msg: "Error: 'defaults' of the sudoers rule '{{ item.file }}' must be a list, for example 'defaults: [\"!use_pty\"]'."
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when:
+    - item.state | default('present') != 'absent'
+    - item.defaults is defined
+
+- name: "Users: read the existing users"
+  ansible.builtin.getent:
+    database: passwd
+  when: users_users | length > 0 or users_authorized_keys | length > 0
+  register: __users_passwd
+
+- name: "Users: read the existing groups"
+  ansible.builtin.getent:
+    database: group
+  when: users_users | length > 0
+  register: __users_group
+
+- name: "Users: check that no group has the name of a new user"
+  ansible.builtin.assert:
+    that:
+      - item.name not in __users_group.ansible_facts.getent_group
+      - item.name not in __users_added_groups
+    fail_msg: >-
+      Error: a group named '{{ item.name }}' already exists or is listed in 'users_groups'.
+      Set 'group: {{ item.name }}' to use it as primary group of the user, or remove it.
+  vars:
+    __users_removed_groups: "{{ users_groups | selectattr('state', 'defined') | selectattr('state', 'eq', 'absent') | map(attribute='name') | list }}"
+    __users_added_groups: "{{ users_groups | map(attribute='name') | difference(__users_removed_groups) }}"
+  loop: "{{ users_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') != 'absent'
+    - item.group is not defined
+    - item.name not in __users_passwd.ansible_facts.getent_passwd
+
+- name: "Authorized keys: check that the user is not a system user"
+  ansible.builtin.assert:
+    that: item.user not in (users_users | selectattr('system', 'defined') | selectattr('system') | map(attribute='name'))
+    fail_msg: "Error: SSH keys are not allowed for '{{ item.user }}', because it is a system user."
+  loop: "{{ users_authorized_keys }}"
+  loop_control:
+    label: "{{ item.user }}"
+
+- name: "Authorized keys: check that the user is not going to be removed"
+  ansible.builtin.assert:
+    that: item.user not in (users_users | selectattr('state', 'defined') | selectattr('state', 'eq', 'absent') | map(attribute='name'))
+    fail_msg: "Error: SSH keys are listed for the user '{{ item.user }}', but the user is marked 'state: absent'."
+  loop: "{{ users_authorized_keys }}"
+  loop_control:
+    label: "{{ item.user }}"
+
+- name: "Authorized keys: check that the user exists or is going to be created"
+  ansible.builtin.assert:
+    that: item.user in __users_passwd.ansible_facts.getent_passwd or item.user in (users_users | map(attribute='name'))
+    fail_msg: "Error: SSH keys are listed for the user '{{ item.user }}', who does not exist and is not in 'users_users'."
+  loop: "{{ users_authorized_keys }}"
+  loop_control:
+    label: "{{ item.user }}"
+
+- name: "Authorized keys: check that the home directory of the user is under /home"
+  ansible.builtin.assert:
+    that: __users_passwd.ansible_facts.getent_passwd[item.user][4] is match('/home/.')
+    fail_msg: >-
+      Error: SSH keys are not allowed for '{{ item.user }}', because its home directory
+      '{{ __users_passwd.ansible_facts.getent_passwd[item.user][4] }}' is not under '/home'.
+  loop: "{{ users_authorized_keys }}"
+  loop_control:
+    label: "{{ item.user }}"
+  when: item.user in __users_passwd.ansible_facts.getent_passwd

@@ -1,15 +1,19 @@
 ---
 
-- name: "Sudoers rules: remove rule"
+- name: "Sudoers rules: remove the rules"
   community.general.sudoers:
     name: "{{ item.file }}"
     state: absent
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
   when: item.state | default('present') == 'absent'
 
-- name: "Sudoers rules: manage rule for group"
+- name: "Sudoers rules: add the rules"
   community.general.sudoers:
     name: "{{ item.file }}"
-    group: "{{ item.group }}"
+    user: "{{ item.user | default(omit) }}"
+    group: "{{ item.group | default(omit) }}"
     defaults: "{{ item.defaults | default(omit) }}"
     host: "{{ item.host | default('ALL') }}"
     runas: "{{ item.runas | default('ALL') }}"
@@ -18,22 +22,7 @@
     nopassword: "{{ item.nopassword | default(false) }}"
     state: present
     validation: required
-  when:
-    - item.state | default('present') != 'absent'
-    - item.group is defined
-
-- name: "Sudoers rules: manage rule for user"
-  community.general.sudoers:
-    name: "{{ item.file }}"
-    user: "{{ item.user }}"
-    defaults: "{{ item.defaults | default(omit) }}"
-    host: "{{ item.host | default('ALL') }}"
-    runas: "{{ item.runas | default('ALL') }}"
-    commands: "{{ item.commands | default(['ALL']) }}"
-    noexec: "{{ item.noexec | default(false) }}"
-    nopassword: "{{ item.nopassword | default(false) }}"
-    state: present
-    validation: required
-  when:
-    - item.state | default('present') != 'absent'
-    - item.user is defined
+  loop: "{{ users_sudoers_rules }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when: item.state | default('present') != 'absent'

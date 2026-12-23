@@ -1,32 +1,26 @@
 ---
 
-- name: Include tasks to check the sudoers input
-  ansible.builtin.include_tasks: sudoers_check.yml
-  when: users_sudoers_rules | length > 0 or users_sudoers_dropin_files | length > 0
+- name: Include the check tasks
+  ansible.builtin.include_tasks: check.yml
 
-- name: Include tasks to check the users with authorized keys
-  ansible.builtin.include_tasks: authorized_keys_check.yml
-  when: users_authorized_keys | length > 0
-
-- name: Include tasks to add groups
-  ansible.builtin.include_tasks: groups.yml
+- name: "Groups: add the groups"
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    gid: "{{ item.gid | default(omit) }}"
+    system: "{{ item.system | default(false) }}"
+    state: present
   loop: "{{ users_groups }}"
   loop_control:
     label: "{{ item.name }}"
   when: item.state | default('present') != 'absent'
 
-- name: Include tasks to check the new users
-  ansible.builtin.include_tasks: users_check.yml
-  when: users_users | length > 0
-
-- name: Include tasks to configure users
+- name: Include the users tasks
   ansible.builtin.include_tasks: users.yml
   loop: "{{ users_users }}"
   loop_control:
     label: "{{ item.name }}"
-  when: users_users | length > 0
 
-- name: "Groups: remove groups"
+- name: "Groups: remove the groups"
   ansible.builtin.group:
     name: "{{ item.name }}"
     state: absent
@@ -35,20 +29,12 @@
     label: "{{ item.name }}"
   when: item.state | default('present') == 'absent'
 
-- name: Include tasks to configure sudoers rules
+- name: Include the sudoers rules tasks
   ansible.builtin.include_tasks: sudoers_rules.yml
-  loop: "{{ users_sudoers_rules }}"
-  loop_control:
-    label: "{{ item.file }}"
-  when: users_sudoers_rules | length > 0
 
-- name: Include tasks to manage sudoers dropin files
+- name: Include the sudoers drop-in tasks
   ansible.builtin.include_tasks: sudoers_dropin.yml
-  loop: "{{ users_sudoers_dropin_files }}"
-  loop_control:
-    label: "{{ item.file | default(item) }}"
-  when: users_sudoers_dropin_files | length > 0
 
-- name: Include tasks to configure authorized keys
+- name: Include the authorized keys tasks
   ansible.builtin.include_tasks: authorized_keys.yml
   when: users_authorized_keys | length > 0
